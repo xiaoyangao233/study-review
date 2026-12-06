@@ -1,0 +1,14 @@
+{
+  "editor.formatOnSave": true,
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "files.trimTrailingWhitespace": true,
+  "files.insertFinalNewline": true,
+  "javascript.preferences.quoteStyle": "single",
+  "javascript.updateImportsOnFileMove.enabled": "prompt",
+  "search.exclude": {
+    "vendor/**": true
+  },
+  "files.watcherExclude": {
+    "**/vendor/**": true
+  }
+}

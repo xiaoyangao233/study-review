@@ -1,0 +1,14 @@
+{
+  "recommendations": [
+    "esbenp.prettier-vscode",
+    "usernamehw.errorlens",
+    "editorconfig.editorconfig",
+    "christian-kohler.path-intellisense",
+    "gruntfuggly.todo-tree",
+    "streetsidesoftware.code-spell-checker",
+    "yzhang.markdown-all-in-one",
+    "pkief.material-icon-theme",
+    "eamodio.gitlens",
+    "humao.rest-client"
+  ]
+}

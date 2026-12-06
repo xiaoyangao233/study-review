@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StudyReview · 项目说明</title>
+<style>
+:root {
+  --bg: #f5f6fa; --panel: #fff; --ink: #1a1d29; --ink-soft: #454c60;
+  --muted: #7b8298; --line: #e5e8f1; --accent: #4b5fd6; --accent-soft: #eef0ff;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; padding: 0; background: #f5f6fa; color: var(--ink);
+  font-family: "Segoe UI", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  line-height: 1.75; font-size: 15.5px;
+  -webkit-font-smoothing: antialiased;
+}
+.page { max-width: 920px; margin: 0 auto; padding: 34px 24px 90px; }
+.banner {
+  margin-bottom: 16px; padding: 10px 16px; border-radius: 10px;
+  background: var(--accent-soft); color: #3546b8; font-size: 13px;
+}
+.banner code { background: #fff; color: #3546b8; }
+article.markdown-body {
+  padding: 40px 46px 48px; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 16px; box-shadow: 0 1px 2px rgba(23,28,50,.05), 0 12px 30px rgba(23,28,50,.06);
+  overflow-wrap: break-word;
+}
+h1 { font-size: 30px; margin: 0 0 20px; letter-spacing: .3px; }
+h2 { font-size: 21px; margin: 36px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+h3 { font-size: 17px; margin: 26px 0 10px; }
+p { margin: 10px 0; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+ul, ol { padding-left: 1.5em; margin: 10px 0; }
+li { margin: 4px 0; }
+li > p { margin: 4px 0; }
+strong { font-weight: 650; }
+code {
+  font-family: "Cascadia Code", Consolas, "Courier New", monospace; font-size: .9em;
+  padding: 2px 6px; border-radius: 5px; background: #eef0ff; color: #3546b8;
+}
+pre {
+  margin: 14px 0; padding: 14px 18px; overflow: auto; border-radius: 10px;
+  background: #f7f8fc; border: 1px solid var(--line); line-height: 1.6;
+}
+pre code { padding: 0; background: transparent; color: var(--ink-soft); font-size: 13px; }
+table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14px; }
+th, td { padding: 8px 12px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { background: #f8f9fe; font-weight: 600; }
+blockquote {
+  margin: 16px 0; padding: 6px 16px; border-left: 3px solid #c9d0f5;
+  background: #fafbff; color: var(--ink-soft);
+}
+blockquote p { margin: 6px 0; }
+hr { border: none; border-top: 1px solid var(--line); margin: 30px 0; }
+img { max-width: 100%; border-radius: 12px; border: 1px solid var(--line); }
+@media (max-width: 700px) {
+  article.markdown-body { padding: 22px 18px 28px; }
+  .page { padding: 18px 12px 60px; }
+  h1 { font-size: 24px; }
+  table { font-size: 13px; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+<div class="banner">这是 Markdown 文档的网页版，双击就能看。改内容请改对应的 <code>.md</code> 文件，然后运行 <code>pwsh -File tools/build-docs.ps1</code> 重新生成。</div>
+<article class="markdown-body">
+<h1>StudyReview</h1>
+<p>一个用来练「公式 / 答案批改」的最小可用版本（MVP）。</p>
+<p>核心不是界面，而是<strong>自己写的一整套解析和判等</strong>：把 <code>N/A</code>、<code>M*y/I_z</code> 这种手写表达式切成词、解析成语法树、化简、最后判断两个表达式是不是同一个东西。KaTeX 只负责把结果排得好看，判题逻辑一行都没用它。</p>
+<p><img src="docs/screenshot-system.png" alt="方程组模式"></p>
+<ul>
+<li>纯前端，零构建：HTML + CSS + 原生 ES 模块</li>
+<li>双击 <code>run.bat</code> 就能用，离线可用（KaTeX 已放进 <code>vendor/</code>）</li>
+<li>题库存在浏览器 <code>localStorage</code>，可导入 / 导出 JSON</li>
+<li>现在支持三种题：公式填空（判等价）、数值题（比数值）、选择题</li>
+<li>学习向：关键代码都有中文注释，配套 <a href="docs/learning-path.html">学习路线</a>、<a href="docs/change-guide.html">改动指南</a>（<a href="docs/learning-path.md">Markdown 源文件</a>）和 12 道练习题</li>
+</ul>
+<hr>
+<h2>30 秒跑起来</h2>
+<pre><code>双击 run.bat            →  自动打开 http://127.0.0.1:8123/
+</code></pre>
+<p>第一次打开题库是空的，两种方式开始：</p>
+<ol>
+<li>去「题库」页点 <strong>载入示例题</strong>（8 道材料力学 / 大学物理的题）</li>
+<li>自己录一道：填题干、等号左边、标准答案，保存</li>
+</ol>
+<p>练习页输入答案后按 <strong>Enter</strong> 或点提交。</p>
+<p><strong>窗口一闪就没 / 打不开？</strong></p>
+<ul>
+<li>黑窗口里应该有一行 <code>===&gt; http://127.0.0.1:8123/ &lt;===</code>。浏览器没自动弹，就把这个地址手动粘到浏览器里。</li>
+<li>窗口直接闪退：多半是 <code>run.bat</code> 被编辑器保存成了 LF 换行（cmd 只认 CRLF），用 VS Code 右下角把 <code>LF</code> 切成 <code>CRLF</code> 再保存。</li>
+<li>黑窗口别关，关掉就等于停止服务；中文显示成乱码不影响使用，地址是纯 ASCII 的。</li>
+</ul>
+<p>跑测试：</p>
+<pre><code>npm test                →  15 组测试，覆盖词法 / 语法 / 化简 / LaTeX / 判题 / 示例题
+</code></pre>
+<p>浏览器端还有一个人工自测页：<a href="http://127.0.0.1:8123/test/browser-smoke.html">http://127.0.0.1:8123/test/browser-smoke.html</a>（打开就会自动跑 20 项检查，标题会变成 PASS / FAIL）。</p>
+<blockquote>
+<p>端口被占用会自动往后找 8124、8125……看黑窗口里打印的地址。
+想不自动开浏览器：<code>set NO_OPEN=1</code> 再 <code>node server.js</code>。
+没装 Markdown 编辑器？双击 <code>README.html</code> 或 <code>docs/learning-path.html</code>，浏览器直接看排版好的版本。</p>
+</blockquote>
+<hr>
+<h2>开发环境（VS Code）</h2>
+<p>用 VS Code <strong>打开 <code>StudyReview</code> 文件夹</strong>（不是拖单个文件），仓库里的配置会自动生效：</p>
+<table>
+<thead>
+<tr>
+<th>文件</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>jsconfig.json</code></td>
+<td>打开 <code>checkJs</code>，用 VS Code 自带的类型检查抓错（拼错属性名、参数传错），不用装 TypeScript</td>
+</tr>
+<tr>
+<td><code>.prettierrc</code></td>
+<td>格式化规则：单引号、分号、2 空格、行宽 110</td>
+</tr>
+<tr>
+<td><code>.editorconfig</code></td>
+<td>统一缩进/换行；<code>*.bat</code> 强制 CRLF（run.bat 踩过 LF 的坑）</td>
+</tr>
+<tr>
+<td><code>.vscode/settings.json</code></td>
+<td>保存时自动格式化、把 <code>vendor/</code> 排除出搜索</td>
+</tr>
+<tr>
+<td><code>.vscode/extensions.json</code></td>
+<td>推荐插件列表，打开项目会提示「全部安装」</td>
+</tr>
+</tbody></table>
+<p>第一次打开装两个插件就够了：</p>
+<ul>
+<li><code>esbenp.prettier-vscode</code> —— 保存自动格式化（不装的话保存不会变格式）</li>
+<li><code>usernamehw.errorlens</code> —— 错误直接显示在出错行行尾</li>
+</ul>
+<p>想手动跑一遍类型检查（需要 Node）：</p>
+<pre><code>npx -p typescript tsc -p jsconfig.json --noEmit
+</code></pre>
+<p>现在这个配置下是 <strong>0 个错误</strong>。以后想给某个文件加强检查，可以在文件顶部加一行 <code>// @ts-check</code>。</p>
+<hr>
+<h2>现在能做什么</h2>
+<table>
+<thead>
+<tr>
+<th>能力</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>公式题</td>
+<td>输入 <code>N/A</code>、<code>M*y/I_z</code>、<code>b*h^3/12</code>、<code>2*pi*r</code> 之类，判「写法不同但等价」</td>
+</tr>
+<tr>
+<td>数值题</td>
+<td>输入一个数，按相对误差 1e-6 比较</td>
+</tr>
+<tr>
+<td>选择题</td>
+<td>选项本身也支持公式写法，会排版显示</td>
+</tr>
+<tr>
+<td><strong>分步大题</strong></td>
+<td>一题拆成多个得分点（数值 / 公式 / 选型），逐步判、给总分和过程分；支持题图和可展开的标准解法</td>
+</tr>
+<tr>
+<td><strong>目标驱动题</strong>（试验）</td>
+<td>学生自选「工具 + 位置」声明这一步算什么，写<strong>完整等式</strong>（<code>F_N1 = q*l/2</code>）再填数值；符号系统生成，公式分和数值分分开给，提交后用 KaTeX 排版</td>
+</tr>
+<tr>
+<td><strong>方程组</strong>（试验）</td>
+<td>不是独立题型：任何题都能在「单步 / 方程组」之间切换；列方程 + 填未知量，统一交卷；方程按「同一解集」判等价</td>
+</tr>
+<tr>
+<td><strong>单位</strong></td>
+<td>数值步骤按题目单位判：写 <code>1765 mm^2</code>、<code>1.765e-3 m^2</code> 或只写 <code>1765</code> 都算对；量纲不对会指出来</td>
+</tr>
+<tr>
+<td>判题反馈</td>
+<td>正确 / 错误 / 部分正确 / <strong>没法自动判断</strong>；错误时给反例代入表；整体差常数因子会点出来</td>
+</tr>
+<tr>
+<td>题库</td>
+<td>手动录题、删题、导入 / 导出 JSON、一键示例题</td>
+</tr>
+<tr>
+<td>统计</td>
+<td>总正确率、分科目正确率、最近作答、错题本（可一键只练错题）</td>
+</tr>
+</tbody></table>
+<hr>
+<h2>目录结构</h2>
+<pre><code>StudyReview/
+├─ run.bat                 双击启动（调用 node server.js）
+├─ server.js               90 行静态文件服务器：给浏览器发文件、自动开浏览器
+├─ index.html              页面骨架：顶栏 + &lt;main id=&quot;view&quot;&gt;
+├─ package.json            只用来声明 &quot;type&quot;: &quot;module&quot; 和两个 npm script
+├─ jsconfig.json           VS Code 类型检查（checkJs: true）
+├─ .prettierrc             格式化规则；.prettierignore 排除生成文件
+├─ .editorconfig           缩进/换行约定（.bat 强制 CRLF）
+├─ .vscode/                推荐插件 + 保存自动格式化
+│
+├─ src/
+│  ├─ main.js              入口：hash 路由（#practice / #library / #stats）
+│  ├─ store.js             题库读写（localStorage）、增删、导入导出、统计
+│  ├─ sample.js            8 道示例题
+│  │
+│  ├─ core/                ★ 判题引擎，和浏览器无关，node 也能直接跑
+│  │  ├─ text.js           输入归一化：全角括号、×、x²、σ → sigma
+│  │  ├─ tokenizer.js      词法分析：字符串 → token 数组
+│  │  ├─ parser.js         语法分析：token → AST（递归下降）
+│  │  ├─ ast.js            遍历、取符号、格式化
+│  │  ├─ evaluate.js       代值求值（判题抽样、数值题都用它）
+│  │  ├─ units.js          单位表 + 换算（kN、mm^2、MPa…）
+│  │  ├─ tools.js          工具清单（轴力/剪力/弯矩/应力…全量候选）
+│  │  ├─ target.js         目标驱动判分：公式 → 数值 → 诊断
+│  │  ├─ simplify.js       化简：常数折叠、合并同类项、单向展开
+│  │  ├─ latex.js          AST → LaTeX 字符串（自己写，不是调库）
+│  │  └─ judge.js          ★ 判等：结构比较 + 随机取样；多步题按得分点判
+│  │
+│  ├─ ui/
+│  │  ├─ dom.js            h() 建元素、KaTeX 渲染、toast
+│  │  ├─ practice.js       练习页（状态机：出题 → 提交 → 结果 → 下一题）
+│  │  ├─ library.js        题库页（表单 + 列表 + 导入导出）
+│  │  └─ stats.js          统计页
+│  └─ styles/app.css       全部样式，配色变量集中在 :root
+│
+├─ import/                 题目截图 + 导入用的 JSON
+│  ├─ 轴向拉伸与压缩-1.json  分步题（8 个得分点）
+│  ├─ 轴向拉伸与压缩-目标版.json  目标驱动题（4 个可判目标）
+│  ├─ 简支梁-方程组.json    方程组题（2 个方程 + 2 个未知量，也支持单步模式）
+│  └─ *.png                题目 / 答案截图（本地用，不提交到公开仓库）
+│
+├─ test/
+│  ├─ engine.test.js       引擎单元测试（node --test）
+│  ├─ steps.test.js        多步题 + 单位判分的测试
+│  ├─ latex-render.test.js 用 node:vm 跑 KaTeX，确认生成的 LaTeX 不报错
+│  └─ browser-smoke.html   浏览器端流程自测（真 DOM、真点击）
+│
+├─ vendor/katex/           本地 KaTeX（js + css + woff2 字体，离线可用）
+├─ docs/
+│  ├─ learning-path.md     读代码顺序、JS 知识点对照、12 道练习题
+│  ├─ learning-path.html   上面这份文档的网页版（双击可看）
+│  ├─ change-guide.md      ★ 想改功能时查的表：需求 → 文件 → 函数
+│  ├─ change-guide.html    上面这份的网页版
+│  ├─ ideas.md             想法记录（AI 生成题图 + 截线放置等）
+│  └─ screenshot-system.png README 里的截图（方程组模式）
+├─ tools/build-docs.ps1    md → html（改了文档跑一下，需要 Node）
+├─ README.html             README 的网页版
+</code></pre>
+<hr>
+<h2>判题是怎么做的</h2>
+<pre><code>用户输入 &quot;M*y/Iz&quot;           标准答案 &quot;M*y/I_z&quot;
+        │                          │
+        ├── normalizeText ─────────┤   全角/×/上标/希腊字母统一
+        ├── tokenize ──────────────┤   切成 idents / ops / parens
+        ├── parse ─────────────────┤   递归下降 → AST
+        │                          │
+        ├── 符号集合比较 ───────────┤   不一样 → 直接判错，并说清差哪个符号
+        ├── simplify + 比字符串 ────┤   完全一致 → 结构等价，判对
+        ├── 纯数值？直接算 ─────────┤   两边都没字母 → 比数值
+        └── 代入 24 组随机数 ───────┘   每组都相等 → 判对
+                                      任意一组明显不等 → 判错 + 反例
+                                      能算的组数 &lt; 6 → 「没法自动判断」
+</code></pre>
+<p>几个设计取舍，值得理解：</p>
+<ol>
+<li><strong>不比字符串，比函数</strong>。<code>N/A</code>、<code>N/A*1</code>、<code>N*(1/A)</code> 是同一个函数，所以判对。</li>
+<li><strong>抽样而不是全符号推导</strong>。全符号化简（分数、根式、三角恒等）非常难写；而随机取 24 组数几乎不可能让错误公式恰好相等。代价是：只在个别点不等的表达式可能漏判（见「已知限制」）。</li>
+<li><strong>宁可不判，也不乱判</strong>。总踩定义域（比如全是负数的 sqrt）时就返回「没法自动判断」，而不是猜。</li>
+<li><strong>固定随机种子</strong>。同一道题每次判题结果稳定，测试可复现，学生也不会看到忽对忽错。</li>
+<li><strong>符号名必须一致</strong>。<code>M*y/I_p</code> 和 <code>M*y/I_z</code> 判错并提示「标准答案里还有 I_z」。这是故意的：考试里符号写错本来就该扣分，而且能给出很具体的反馈。</li>
+</ol>
+<hr>
+<h2>答案书写规则</h2>
+<table>
+<thead>
+<tr>
+<th>想写</th>
+<th>就写</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>乘</td>
+<td><code>N*A</code>、<code>N A</code>、<code>N*A</code> 都行</td>
+<td>连写、空格、<code>*</code> 等价；<code>2x</code> 也是 2 乘 x</td>
+</tr>
+<tr>
+<td>除</td>
+<td><code>N/A</code>、<code>\frac</code> 那样不必</td>
+<td>支持 <code>N/(E*A)</code>、<code>N/E/A</code>（左结合）</td>
+</tr>
+<tr>
+<td>乘方</td>
+<td><code>h^3</code>、<code>x^-1</code></td>
+<td>右结合：<code>2^3^2 = 2^(3^2)</code></td>
+</tr>
+<tr>
+<td>根号</td>
+<td><code>sqrt(2)</code>、<code>sqrt(b^2-4*a*c)</code></td>
+<td>必须带括号</td>
+</tr>
+<tr>
+<td>函数</td>
+<td><code>sin(x)</code>、<code>cos</code>、<code>tan</code>、<code>ln</code>、<code>log</code>（以 10 为底）、<code>lg</code>、<code>exp</code>、<code>abs</code></td>
+<td>必须带括号</td>
+</tr>
+<tr>
+<td>希腊字母</td>
+<td><code>sigma</code>、<code>tau</code>、<code>epsilon</code> 或直接 <code>σ</code>、<code>τ</code>、<code>ε</code></td>
+<td>两种写法会被认成同一个符号</td>
+</tr>
+<tr>
+<td>下标</td>
+<td><code>I_z</code>、<code>sigma_1</code>、<code>epsilon_0</code>、<code>tau_max</code></td>
+<td>下划线后面接字母/数字</td>
+</tr>
+<tr>
+<td>常数</td>
+<td><code>pi</code> 或 <code>π</code></td>
+<td>目前只有这一个内置常数</td>
+</tr>
+<tr>
+<td>数字</td>
+<td><code>3</code>、<code>3.14</code>、<code>.5</code>、<code>1e-3</code></td>
+<td>支持科学计数法</td>
+</tr>
+<tr>
+<td>等号</td>
+<td>写不写都行</td>
+<td>写了 <code>σ = N/A</code> 只取右边</td>
+</tr>
+</tbody></table>
+<p><strong>常见坑</strong></p>
+<ul>
+<li><code>bh</code> 是 <code>b</code> 乘 <code>h</code>，不是名字叫 <code>bh</code> 的符号。多字母的符号只有希腊字母名（<code>sigma</code>）能整体识别。</li>
+<li><code>I_z</code> 和 <code>Iz</code> 不是同一个东西：后者会被读成 <code>I</code> 乘 <code>z</code>。所以符号提示里给了可点击的小按钮，点一下就是标准写法。</li>
+<li><code>sin^2(x)</code> 这种写法不支持（<code>^</code> 作用在函数名上没意义）。要写 <code>sin(x)^2</code>。</li>
+<li>不认识 <code>∫</code>、<code>∑</code>、<code>f&#39;(x)</code>、矩阵、单位（<code>18 kN·m</code> 的数值题只填 <code>18</code>）。</li>
+</ul>
+<hr>
+<h2>数据长什么样</h2>
+<p>一道公式题：</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;formula&quot;,
+  &quot;subject&quot;: &quot;材料力学&quot;,
+  &quot;chapter&quot;: &quot;扭转&quot;,
+  &quot;kp&quot;: &quot;最大切应力&quot;,
+  &quot;prompt&quot;: &quot;写出圆轴扭转时横截面上的最大切应力公式。&quot;,
+  &quot;lhs&quot;: &quot;τ_max&quot;,
+  &quot;answer&quot;: &quot;T/W_p&quot;,
+  &quot;symbols&quot;: &quot;T=扭矩; W_p=抗扭截面系数&quot;
+}
+</code></pre>
+<p>一道选择题：</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;choice&quot;,
+  &quot;subject&quot;: &quot;材料力学&quot;,
+  &quot;prompt&quot;: &quot;第一强度理论的相当应力是？&quot;,
+  &quot;choices&quot;: [&quot;sigma_1&quot;, &quot;sigma_1 - sigma_3&quot;],
+  &quot;answerIndex&quot;: 0
+}
+</code></pre>
+<ul>
+<li><code>symbols</code> 用分号分隔，练习时会变成可点击的符号按钮。</li>
+<li>导出的 JSON 里是 <code>{ version, exportedAt, questions }</code>，导入只加题、不覆盖，id 会重新生成。</li>
+<li>作答记录 <code>records: [{questionId, at, verdict, userText}]</code> 留在浏览器里，不参与导出。</li>
+</ul>
+<hr>
+<h2>测试</h2>
+<pre><code>npm test
+</code></pre>
+<p>覆盖：</p>
+<ul>
+<li><code>text.js</code> 的归一化、<code>tokenizer</code> 的切词、<code>parser</code> 的优先级 / 右结合 / 隐式乘法 / 报错文案</li>
+<li><code>simplify</code> 的合并同类项、去冗余、展开，以及「化简前后数值不变」的属性测试</li>
+<li><code>latex</code> 生成的字符串，以及在 <code>node:vm</code> 里真跑一遍 KaTeX 渲染</li>
+<li><code>judge</code> 的等价判对（<code>M*y/I_z</code> vs <code>y*M/I_z</code>、<code>N*l/(E*A)</code> vs <code>N*l/E/A</code>）、判错、差常数因子提示、语法错误、数值题、选择题</li>
+<li>8 道示例题「拿标准答案自判为对」</li>
+</ul>
+<p>改完引擎记得 <code>npm test</code>；浏览器流程改动后打开 <code>/test/browser-smoke.html</code> 看一眼。</p>
+<hr>
+<h2>已知限制</h2>
+<ul>
+<li>符号名严格区分大小写和下划线（<code>E</code> ≠ <code>e</code>，<code>I_z</code> ≠ <code>Iz</code>）。</li>
+<li>抽样判等对「几乎处处相等、个别点不等」的表达式可能误判；定义域不一致时可能给「没法自动判断」。</li>
+<li>三角函数、对数只做数值比较，不做恒等式化简（<code>sin(x)^2+cos(x)^2</code> vs <code>1</code> 能判对，但显示不会化简成 1）。</li>
+<li>不支持：积分号、求和号、导数撇号、不等式、分段函数、复数。</li>
+<li>单位表只收了工科常用单位（见 <code>src/core/units.js</code>），表里没有的单位会说「不认识」，不会瞎猜。</li>
+<li>目标驱动题还在试验：同一个「工具 + 位置」目前只能对应一个答案（例如&quot;面积 + 杆 1&quot;没法区分总面积和单根角钢面积），需要再加一层细分；选型题还没接进来。</li>
+<li>目标驱动题的公式必须写成完整等式（<code>F_N1 = ……</code>），只写右边会被判错——这是按&quot;和考试一致&quot;的要求做的。</li>
+<li>分步大题里，前面算错不会自动&quot;带过去&quot;：后面步骤仍按标准值判，所以一步错会连锁扣分（标准解法可以展开对照）。</li>
+<li>题库在浏览器本地，换浏览器 / 清缓存就没了；想带着走请用导出 JSON。</li>
+<li>没有多用户、没有云端同步（这是下一步的事）。</li>
+</ul>
+<hr>
+<h2>下一步</h2>
+<p><strong>先把学习任务做掉</strong>：见 <a href="docs/learning-path.html">学习路线</a>（<a href="docs/learning-path.md">Markdown 源文件</a>），里面有 12 道从易到难的练习，每道都写了改哪个文件、验收标准是什么。</p>
+<p><strong>然后接 C++ 后端</strong>（你提到的方向）。现在的结构就是按「以后换后端」准备的：</p>
+<ol>
+<li><p><code>src/core/*</code> 是纯函数、不碰 DOM，可以 1:1 搬到 C++（<code>tokenizer.cpp</code> / <code>parser.cpp</code> / <code>simplify.cpp</code> / <code>judge.cpp</code>）。</p>
+</li>
+<li><p>抽一个接口出来，比如：</p>
+<pre><code>POST /api/judge
+{ &quot;answer&quot;: &quot;M*y/I_z&quot;, &quot;user&quot;: &quot;y*M/Iz&quot;, &quot;type&quot;: &quot;formula&quot; }
+→  { &quot;verdict&quot;: &quot;correct&quot;, &quot;kind&quot;: &quot;sample&quot;, &quot;reason&quot;: &quot;…&quot;, &quot;samples&quot;: [...] }
+</code></pre>
+<p>前端只改 <code>practice.js</code> 里 <code>judgeQuestion(...)</code> 那一处，本地判题保留做离线兜底。</p>
+</li>
+<li><p>题库再往后挪到后端（SQLite 或一个 JSON 文件），前端 <code>store.js</code> 换成 <code>fetch</code>。</p>
+</li>
+</ol>
+<p><strong>再往后的盘子</strong>（你最初说的「知识点、试卷、资料」）：</p>
+<ul>
+<li>知识点：一题可以挂多个 <code>kp</code>，统计按 <code>kp</code> 聚合，做「知识点掌握度」</li>
+<li>试卷：<code>papers: [{id, title, questionIds, timeLimit}]</code>，练习页加一个「整卷模式」</li>
+<li>资料：题目关联笔记 / 讲义链接，或者直接支持 Markdown 资料页</li>
+</ul>
+
+</article>
+</div>
+</body>
+</html>

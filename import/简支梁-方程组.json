@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "exportedAt": "2026-12-06T00:00:00.000Z",
+  "questions": [
+    {
+      "type": "system",
+      "subject": "理论力学",
+      "chapter": "静力学",
+      "kp": "支座反力",
+      "prompt": "简支梁 AB，跨度 l = 4 m，集中力 F = 10 kN 作用在距 A 端 a = 1 m 处。求 A、B 两支座的竖向反力 F_A、F_B。",
+      "given": [
+        { "symbol": "F", "label": "集中力", "value": "10", "unit": "kN" },
+        { "symbol": "l", "label": "跨度", "value": "4", "unit": "m" },
+        { "symbol": "a", "label": "力到 A 的距离", "value": "1", "unit": "m" }
+      ],
+      "locations": [
+        { "id": "A", "name": "A 支座" },
+        { "id": "B", "name": "B 支座" }
+      ],
+      "targets": [
+        {
+          "tool": "reaction",
+          "location": "A",
+          "symbol": "F_A",
+          "formula": "F*(l-a)/l",
+          "unit": "kN",
+          "points": { "formula": 5, "value": 5 }
+        },
+        {
+          "tool": "reaction",
+          "location": "B",
+          "symbol": "F_B",
+          "formula": "F*a/l",
+          "unit": "kN",
+          "points": { "formula": 5, "value": 5 }
+        }
+      ],
+      "equationTypes": [
+        { "id": "vertical", "name": "竖向合力为零" },
+        { "id": "moment", "name": "对点取矩为零", "location": "point" }
+      ],
+      "points": [
+        { "id": "A", "name": "A 点" },
+        { "id": "B", "name": "B 点" }
+      ],
+      "unknowns": [
+        { "symbol": "F_A", "label": "A 支座反力", "value": "7.5", "unit": "kN", "points": 10 },
+        { "symbol": "F_B", "label": "B 支座反力", "value": "2.5", "unit": "kN", "points": 10 }
+      ],
+      "equations": [
+        {
+          "type": "moment",
+          "location": "A",
+          "label": "对 A 点取矩",
+          "formula": "F_B*l - F*a",
+          "points": 10
+        },
+        {
+          "type": "vertical",
+          "location": "none",
+          "label": "竖向合力为零",
+          "formula": "F_A + F_B - F",
+          "points": 10
+        }
+      ],
+      "solution": [
+        "对 A 点取矩：ΣM_A = 0，F_B·l − F·a = 0，得 F_B = F·a/l = 2.5 kN。",
+        "竖向合力为零：F_A + F_B − F = 0，得 F_A = 10 − 2.5 = 7.5 kN。"
+      ]
+    }
+  ]
+}

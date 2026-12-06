@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "exportedAt": "2026-12-06T00:00:00.000Z",
+  "questions": [
+    {
+      "type": "multi",
+      "subject": "理论力学",
+      "chapter": "轴向拉伸与压缩",
+      "kp": "拉压杆强度设计",
+      "prompt": "刚性杆 ED 长 l = 2 m，E 端铰接于墙，D 端由竖杆 AD（杆 1）支承；A 点由斜杆 AB（杆 2）拉住，AB 与水平线夹角 α = 30°，另有一根水平链杆把 A 与墙相连（不要求计算）。ED 上作用均布载荷 q = 300 kN/m。杆 1、杆 2 各由两根等边角钢组成，材料许用应力 [σ] = 170 MPa。试选择杆 1、杆 2 的等边角钢型号。",
+      "image": "import/轴向拉伸与压缩题1.png",
+      "symbols": "FN1=杆1轴力; FN2=杆2轴力; A1=杆1所需面积; A11=杆1单根角钢面积",
+      "solution": [
+        "取刚性杆 ED 为研究对象，ΣM_E = 0：F_N1·l − q·l·(l/2) = 0，得 F_N1 = ql/2 = 300 kN。",
+        "取节点 A：ΣY = 0：F_N2·sin30° − F_N1 = 0，得 F_N2 = 600 kN。",
+        "强度条件：A1 ≥ F_N1/[σ] = 300×10³/170 = 1765 mm²；A2 ≥ 600×10³/170 = 3529 mm²。",
+        "每根杆由两根角钢组成，单根所需面积：A11 ≥ 883 mm²，A21 ≥ 1765 mm²。",
+        "查型钢表：AD 杆选用 80×6 或 70×7 等边角钢；AB 杆选用 100×10 或 125×8 等边角钢。"
+      ],
+      "steps": [
+        {
+          "ask": "杆 1（AD）的轴力 F_N1",
+          "kind": "numeric",
+          "answer": "300",
+          "unit": "kN",
+          "points": 10
+        },
+        {
+          "ask": "杆 2（AB）的轴力 F_N2",
+          "kind": "numeric",
+          "answer": "600",
+          "unit": "kN",
+          "points": 10
+        },
+        {
+          "ask": "杆 1 所需截面积 A1",
+          "kind": "numeric",
+          "answer": "1765",
+          "unit": "mm^2",
+          "points": 10
+        },
+        {
+          "ask": "杆 2 所需截面积 A2",
+          "kind": "numeric",
+          "answer": "3529",
+          "unit": "mm^2",
+          "points": 10
+        },
+        {
+          "ask": "杆 1 单根角钢所需面积 A11（两根角钢）",
+          "kind": "numeric",
+          "answer": "883",
+          "unit": "mm^2",
+          "points": 10
+        },
+        {
+          "ask": "杆 2 单根角钢所需面积 A21（两根角钢）",
+          "kind": "numeric",
+          "answer": "1765",
+          "unit": "mm^2",
+          "points": 10
+        },
+        {
+          "ask": "杆 1（AD）选用的等边角钢型号",
+          "kind": "accept",
+          "accept": ["80×6", "70×7"],
+          "points": 20
+        },
+        {
+          "ask": "杆 2（AB）选用的等边角钢型号",
+          "kind": "accept",
+          "accept": ["100×10", "125×8"],
+          "points": 20
+        }
+      ]
+    }
+  ]
+}

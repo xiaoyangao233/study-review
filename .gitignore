@@ -1,0 +1,33 @@
+# 依赖
+node_modules/
+
+# 临时文件
+_tmp/
+*.log
+*.tmp
+*.zip
+
+# 系统文件
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 编辑器（.vscode 的共享配置要提交，这里只忽略个人配置）
+.idea/
+*.swp
+*.swo
+
+# 本地调试产物
+_*.png
+_*.html
+
+# 学校题目截图：不随公开仓库提交（本地保留）
+import/*.png
+docs/screenshot.png
+docs/screenshot-multi.png
+docs/screenshot-multi-result.png
+docs/screenshot-target.png
+docs/screenshot-target-pending.png
+docs/screenshot-target-graded.png
+docs/screenshot-formula-full.png
+docs/screenshot-rendered-steps.png

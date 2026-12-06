@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>StudyReview · 公式 / 答案批改</title>
+    <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+    <link rel="stylesheet" href="src/styles/app.css" />
+    <!-- KaTeX 只用它渲染，判题和排版字符串都是我们自己写的 -->
+    <script src="vendor/katex/katex.min.js" defer></script>
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="brand">
+        <span class="brand-mark">∫</span>
+        <div class="brand-text">
+          <h1>StudyReview</h1>
+          <p>公式 / 答案批改 MVP</p>
+        </div>
+      </div>
+      <nav class="tabs" id="tabs"></nav>
+    </header>
+
+    <main class="view" id="view"></main>
+
+    <footer class="app-footer">
+      <span>Enter 提交</span>
+      <span class="dot">·</span>
+      <span>数据存在浏览器 localStorage 里，换浏览器就看不到</span>
+      <span class="dot">·</span>
+      <span>判题：词法 → 语法树 → 化简 → 代入随机数比较</span>
+    </footer>
+
+    <script type="module" src="src/main.js"></script>
+  </body>
+</html>

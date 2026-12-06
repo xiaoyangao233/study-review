@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>浏览器端冒烟测试</title>
+    <link rel="stylesheet" href="../vendor/katex/katex.min.css" />
+    <script src="../vendor/katex/katex.min.js"></script>
+    <style>
+      body { font-family: "Segoe UI", system-ui, sans-serif; padding: 24px 28px; line-height: 1.7; color: #1a1d29; }
+      h1 { font-size: 18px; }
+      .pass { color: #147a4b; }
+      .fail { color: #ac2a57; font-weight: 600; }
+      code { background: #eef0ff; padding: 1px 5px; border-radius: 4px; }
+      .hint { color: #7b8298; font-size: 13px; }
+      #app { margin-top: 20px; border-top: 1px dashed #d5dae8; padding-top: 18px; }
+    </style>
+  </head>
+  <body>
+    <h1>浏览器端冒烟测试</h1>
+    <p class="hint">
+      直接打开这个页面就会自动跑一遍：渲染练习页 → 输入答案 → 提交 → 下一题 → 选择题。
+      标题会变成 PASS / FAIL N，方便脚本检查。
+    </p>
+    <div id="log"></div>
+    <h2 style="font-size: 14px; color: #7b8298">练习页</h2>
+    <div id="app"></div>
+    <h2 style="font-size: 14px; color: #7b8298">题库页</h2>
+    <div id="lib"></div>
+    <h2 style="font-size: 14px; color: #7b8298">统计页</h2>
+    <div id="stats"></div>
+
+    <script type="module">
+      import { renderPractice } from '../src/ui/practice.js';
+      import { renderLibrary } from '../src/ui/library.js';
+      import { renderStats } from '../src/ui/stats.js';
+      import { addQuestion } from '../src/store.js';
+
+      const log = document.getElementById('log');
+      let failed = 0;
+
+      function check(name, ok, extra = '') {
+        const line = document.createElement('div');
+        line.className = ok ? 'pass' : 'fail';
+        line.textContent = `${ok ? 'PASS' : 'FAIL'}  ${name}${extra ? `  —  ${extra}` : ''}`;
+        log.append(line);
+        if (!ok) failed += 1;
+        document.title = failed ? `FAIL ${failed}` : 'PASS';
+      }
+
+      const state = { version: 1, questions: [], records: [] };
+      addQuestion(state, {
+        type: 'formula',
+        subject: '材料力学',
+        chapter: '拉压与剪切',
+        kp: '拉压正应力',
+        prompt: '写出轴向拉压杆横截面上的正应力公式。',
+        lhs: 'σ',
+        answer: 'N/A',
+        symbols: 'N=轴力; A=横截面积',
+      });
+      addQuestion(state, {
+        type: 'formula',
+        subject: '材料力学',
+        chapter: '弯曲应力',
+        prompt: '写出梁横截面上的正应力公式。',
+        lhs: 'σ',
+        answer: 'M*y/I_z',
+        symbols: 'M=弯矩; y=到中性轴的距离; I_z=惯性矩',
+      });
+      addQuestion(state, {
+        type: 'choice',
+        subject: '材料力学',
+        chapter: '强度理论',
+        prompt: '第一强度理论的相当应力是？',
+        choices: ['sigma_1', 'sigma_1 - sigma_3'],
+        answerIndex: 0,
+      });
+
+      const root = document.getElementById('app');
+      const ctx = {
+        state,
+        root,
+        save() {},
+        render() {
+          renderPractice(root, ctx);
+        },
+        go() {},
+      };
+
+      renderPractice(root, ctx);
+
+      function clickButton(text) {
+        const button = [...root.querySelectorAll('button')].find((node) => node.textContent.includes(text));
+        if (!button) throw new Error(`找不到按钮：${text}`);
+        button.click();
+      }
+
+      try {
+        // ---- 第 1 题：答对 ----
+        const input = root.querySelector('.answer-input');
+        check('练习页渲染出答题框', Boolean(input));
+        check('题干显示出来了', root.textContent.includes('正应力公式'));
+
+        input.value = 'N/A';
+        input.dispatchEvent(new Event('input'));
+        check('输入时预览区出现 KaTeX 排版', Boolean(root.querySelector('.preview .katex')));
+
+        clickButton('提交');
+        check('答对后出现绿色徽章', Boolean(root.querySelector('.badge-correct')), root.querySelector('.badge')?.textContent ?? '没有徽章');
+        check('作答记录写进了 state', state.records.length === 1 && state.records[0].verdict === 'correct');
+
+        // ---- 第 2 题：符号写错 ----
+        clickButton('下一题');
+        const input2 = root.querySelector('.answer-input');
+        check('下一题切换成功', Boolean(input2) && input2.value === '');
+        input2.value = 'M*y/I_p';
+        input2.dispatchEvent(new Event('input'));
+        clickButton('提交');
+        check('符号不一致时判错', Boolean(root.querySelector('.badge-wrong')));
+        check('判错理由提到符号', root.textContent.includes('符号'));
+        check('能看到标准答案的排版', root.textContent.includes('标准答案'));
+
+        // ---- 第 3 题：选择题 ----
+        clickButton('下一题');
+        const choices = root.querySelectorAll('.choice input');
+        check('选择题渲染出选项', choices.length === 2);
+        choices[0].click();
+        clickButton('提交');
+        check('选对后判对', Boolean(root.querySelector('.badge-correct')));
+
+        // ---- 空输入 ----
+        clickButton('下一题');
+        check('一轮做完出现结算面板', root.textContent.includes('这一轮做完了'));
+
+        // ---- 题库页 ----
+        const libRoot = document.getElementById('lib');
+        const libCtx = {
+          state,
+          root: libRoot,
+          save() {},
+          render() {
+            renderLibrary(libRoot, libCtx);
+          },
+          go() {},
+        };
+        renderLibrary(libRoot, libCtx);
+        check('题库页渲染出新增表单', libRoot.textContent.includes('新增题目'));
+        check('题库页列出 3 道题', libRoot.querySelectorAll('.question-row').length === 3);
+
+        const sampleButton = [...libRoot.querySelectorAll('button')].find((node) => node.textContent.includes('载入示例题'));
+        sampleButton.click();
+        check('载入示例题后变成 11 道', state.questions.length === 11);
+        check('示例题列表全部渲染', libRoot.querySelectorAll('.question-row').length === 11);
+        check('示例题答案有排版', libRoot.querySelectorAll('.row-answer .katex').length > 0);
+
+        // ---- 统计页 ----
+        const statsRoot = document.getElementById('stats');
+        const statsCtx = {
+          state,
+          root: statsRoot,
+          save() {},
+          render() {
+            renderStats(statsRoot, statsCtx);
+          },
+          go() {},
+        };
+        renderStats(statsRoot, statsCtx);
+        check('统计页显示正确率', statsRoot.textContent.includes('正确率'));
+        check('统计页有错题本', statsRoot.textContent.includes('错题本'));
+        check('统计页统计了 3 次作答', statsRoot.textContent.includes('3'));
+      } catch (error) {
+        check('测试过程没有抛异常', false, error.message);
+      }
+
+      const summary = document.createElement('p');
+      summary.textContent = failed ? `共 ${failed} 项失败` : '全部通过 ✓';
+      summary.className = failed ? 'fail' : 'pass';
+      log.append(summary);
+    </script>
+  </body>
+</html>

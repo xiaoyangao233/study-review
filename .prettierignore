@@ -1,0 +1,6 @@
+# 生成出来的文件不用格式化
+vendor/
+node_modules/
+package-lock.json
+README.html
+docs/learning-path.html

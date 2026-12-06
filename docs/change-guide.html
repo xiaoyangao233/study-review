@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StudyReview · 改动指南</title>
+<style>
+:root {
+  --bg: #f5f6fa; --panel: #fff; --ink: #1a1d29; --ink-soft: #454c60;
+  --muted: #7b8298; --line: #e5e8f1; --accent: #4b5fd6; --accent-soft: #eef0ff;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; padding: 0; background: #f5f6fa; color: var(--ink);
+  font-family: "Segoe UI", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  line-height: 1.75; font-size: 15.5px;
+  -webkit-font-smoothing: antialiased;
+}
+.page { max-width: 920px; margin: 0 auto; padding: 34px 24px 90px; }
+.banner {
+  margin-bottom: 16px; padding: 10px 16px; border-radius: 10px;
+  background: var(--accent-soft); color: #3546b8; font-size: 13px;
+}
+.banner code { background: #fff; color: #3546b8; }
+article.markdown-body {
+  padding: 40px 46px 48px; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 16px; box-shadow: 0 1px 2px rgba(23,28,50,.05), 0 12px 30px rgba(23,28,50,.06);
+  overflow-wrap: break-word;
+}
+h1 { font-size: 30px; margin: 0 0 20px; letter-spacing: .3px; }
+h2 { font-size: 21px; margin: 36px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+h3 { font-size: 17px; margin: 26px 0 10px; }
+p { margin: 10px 0; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+ul, ol { padding-left: 1.5em; margin: 10px 0; }
+li { margin: 4px 0; }
+li > p { margin: 4px 0; }
+strong { font-weight: 650; }
+code {
+  font-family: "Cascadia Code", Consolas, "Courier New", monospace; font-size: .9em;
+  padding: 2px 6px; border-radius: 5px; background: #eef0ff; color: #3546b8;
+}
+pre {
+  margin: 14px 0; padding: 14px 18px; overflow: auto; border-radius: 10px;
+  background: #f7f8fc; border: 1px solid var(--line); line-height: 1.6;
+}
+pre code { padding: 0; background: transparent; color: var(--ink-soft); font-size: 13px; }
+table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14px; }
+th, td { padding: 8px 12px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { background: #f8f9fe; font-weight: 600; }
+blockquote {
+  margin: 16px 0; padding: 6px 16px; border-left: 3px solid #c9d0f5;
+  background: #fafbff; color: var(--ink-soft);
+}
+blockquote p { margin: 6px 0; }
+hr { border: none; border-top: 1px solid var(--line); margin: 30px 0; }
+img { max-width: 100%; border-radius: 12px; border: 1px solid var(--line); }
+@media (max-width: 700px) {
+  article.markdown-body { padding: 22px 18px 28px; }
+  .page { padding: 18px 12px 60px; }
+  h1 { font-size: 24px; }
+  table { font-size: 13px; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+<div class="banner">这是 Markdown 文档的网页版，双击就能看。改内容请改对应的 <code>.md</code> 文件，然后运行 <code>pwsh -File tools/build-docs.ps1</code> 重新生成。</div>
+<article class="markdown-body">
+<h1>改动指南：想改什么，从哪下手</h1>
+<p>这份文档解决一个具体问题：<strong>你脑子里有个想法，但不知道打开哪个文件。</strong></p>
+<p>先记住一句话：<strong>改样子去 <code>ui/</code>，改判断去 <code>core/</code>，改数据去 <code>store.js</code>。</strong></p>
+<hr>
+<h2>0. 一张地图</h2>
+<pre><code>你点击 / 输入
+     │
+     ▼
+src/ui/*.js          界面：画 DOM、收事件、把状态存进 session
+  practice.js          练习页（出题、提交、结果、下一题）
+  library.js           题库页（表单、列表、导入导出）
+  stats.js             统计页
+  dom.js               h() 建元素、KaTeX 渲染
+     │
+     ▼
+src/core/*.js        纯逻辑：不碰 DOM，node 里也能直接跑（所以能单测）
+  text.js → tokenizer.js → parser.js → ast.js
+  → simplify.js / latex.js / evaluate.js / judge.js
+     │
+     ▼
+src/store.js         数据：题库和记录存进 localStorage
+     │
+     ▼
+浏览器 localStorage
+</code></pre>
+<p>三条规则：</p>
+<table>
+<thead>
+<tr>
+<th>你要改的</th>
+<th>去这里</th>
+<th>改完必须做</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>颜色、布局、文案、按钮</td>
+<td><code>src/ui/</code> + <code>src/styles/app.css</code></td>
+<td>刷新页面；跑一下 <code>/test/browser-smoke.html</code></td>
+</tr>
+<tr>
+<td>判题规则、支持的写法、显示公式</td>
+<td><code>src/core/</code></td>
+<td><code>npm test</code>（这里一改就容易连锁反应）</td>
+</tr>
+<tr>
+<td>题目字段、存储、导入导出</td>
+<td><code>src/store.js</code></td>
+<td>检查老数据还能不能读</td>
+</tr>
+</tbody></table>
+<hr>
+<h2>1. 每次改动都走这 6 步</h2>
+<ol>
+<li><strong>先确认现在是绿的</strong>：<code>npm test</code>，15 组全过再动手</li>
+<li><strong>找到最小的那个函数</strong>：Ctrl+P 输文件名，或者 Ctrl+Shift+F 搜界面上那句话（最实用的一招——看到「载入示例题」，就全局搜「载入示例题」，直达代码）</li>
+<li><strong>在函数上方加一行</strong> <code>// TODO: 我要把这里改成 XXX</code></li>
+<li><strong>小步改</strong>：一次别超过 20 行，改完立刻看结果</li>
+<li><strong>再跑 <code>npm test</code></strong>：红了看断言的 <code>actual</code> / <code>expected</code>，那就是答案</li>
+<li><strong>刷新浏览器</strong>（Ctrl+F5）；UI 改动再开 <code>http://127.0.0.1:8123/test/browser-smoke.html</code> 看 20 项检查</li>
+</ol>
+<blockquote>
+<p>心法：不要&quot;通读代码再改&quot;，而是&quot;从入口顺藤摸瓜&quot;。界面上的每个字都能搜到，搜到的那一行就是入口。</p>
+</blockquote>
+<hr>
+<h2>2. 「我想……」索引表</h2>
+<h3>外观与文案</h3>
+<table>
+<thead>
+<tr>
+<th>我想改</th>
+<th>打开哪里</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>主色调（按钮、标签、聚焦光晕）</td>
+<td><code>src/styles/app.css</code> → <code>:root</code> 里的 <code>--accent</code>、<code>--accent-strong</code>、<code>--accent-soft</code></td>
+</tr>
+<tr>
+<td>卡片圆角/阴影/间距</td>
+<td><code>app.css</code> → <code>:root</code> 的 <code>--radius</code>、<code>--shadow</code>、<code>.card</code></td>
+</tr>
+<tr>
+<td>顶栏标题、副标题、页脚</td>
+<td><code>index.html</code></td>
+</tr>
+<tr>
+<td>标签页的名字（练习/题库/统计）</td>
+<td><code>src/main.js</code> → <code>TABS</code> 数组</td>
+</tr>
+<tr>
+<td>提交按钮文字</td>
+<td><code>src/ui/practice.js</code> → <code>actionBar()</code></td>
+</tr>
+<tr>
+<td>输入框下面的提示语</td>
+<td><code>practice.js</code> → <code>answerArea()</code> 里的 <code>h(&#39;p&#39;, { class: &#39;answer-tip&#39; }, ...)</code></td>
+</tr>
+<tr>
+<td>空状态的文案</td>
+<td><code>practice.js</code> → <code>emptyBankPanel()</code> / <code>noMatchPanel()</code> / <code>finishPanel()</code></td>
+</tr>
+<tr>
+<td>结果面板的颜色/边框</td>
+<td><code>app.css</code> → <code>.result-correct</code> / <code>.result-wrong</code> / <code>.badge-*</code></td>
+</tr>
+</tbody></table>
+<h3>页面与流程</h3>
+<table>
+<thead>
+<tr>
+<th>我想加/改</th>
+<th>打开哪里</th>
+<th>备注</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>一个新的标签页</td>
+<td><code>src/main.js</code> 的 <code>TABS</code> + <code>render()</code>，再新建 <code>src/ui/你的页面.js</code></td>
+<td>页面函数签名统一是 <code>(root, ctx)</code></td>
+</tr>
+<tr>
+<td>「上一题」按钮</td>
+<td><code>practice.js</code> 的 <code>actionBar()</code> + 抄一个 <code>next()</code> 改成 <code>previous()</code></td>
+<td>有完整示范，见第 3 节 A</td>
+</tr>
+<tr>
+<td>「跳过本题」</td>
+<td><code>practice.js</code> → <code>actionBar()</code> + <code>next()</code></td>
+<td>跳过不要记入 records</td>
+</tr>
+<tr>
+<td>出题顺序 / 只练某章</td>
+<td><code>practice.js</code> → <code>rebuildQueue()</code>、<code>shuffle()</code></td>
+<td>筛选条件在 <code>basePool()</code></td>
+</tr>
+<tr>
+<td>结算面板</td>
+<td><code>practice.js</code> → <code>finishPanel()</code></td>
+<td></td>
+</tr>
+<tr>
+<td>记录每题用时</td>
+<td><code>practice.js</code> → <code>submit()</code>，把 <code>Date.now()</code> 存进 records</td>
+<td>还要改 <code>store.addRecord</code></td>
+</tr>
+<tr>
+<td>顶栏显示题库数量</td>
+<td><code>main.js</code> → <code>renderNav()</code></td>
+<td></td>
+</tr>
+</tbody></table>
+<h3>判题引擎</h3>
+<table>
+<thead>
+<tr>
+<th>我想改</th>
+<th>打开哪里</th>
+<th>备注</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>判「相等」的容差</td>
+<td><code>core/judge.js</code> 顶部 <code>REL_TOL</code>（公式）/ <code>NUMERIC_TOL</code>（数值）</td>
+<td>改小会更严，误判风险变大</td>
+</tr>
+<tr>
+<td>抽样组数</td>
+<td><code>judge.js</code> → <code>WANTED_SAMPLES</code> / <code>MIN_SAMPLES</code></td>
+<td></td>
+</tr>
+<tr>
+<td>错因提示（差几倍、符号反了）</td>
+<td><code>judge.js</code> → <code>explainMismatch()</code></td>
+<td></td>
+</tr>
+<tr>
+<td>加一个新函数（如 <code>log2</code>）</td>
+<td><code>tokenizer.js</code> 的 <code>FUNCTIONS</code> + <code>evaluate.js</code> 的 <code>FUNCS</code> + <code>latex.js</code> 的 <code>FUNC_TEX</code></td>
+<td>三处都要改，示范见第 3 节 B</td>
+</tr>
+<tr>
+<td>加一个新单位（kN·m 等）</td>
+<td><code>core/units.js</code> 的 <code>UNITS</code> 表</td>
+<td>写 <code>[&#39;量纲&#39;, 到 SI 的系数]</code>，量纲名见 <code>DIM_NAMES</code></td>
+</tr>
+<tr>
+<td>改分步题的判分规则 / 分值</td>
+<td><code>core/judge.js</code> 的 <code>judgeMulti</code> / <code>judgeStep</code>；分值在题目 JSON 的 <code>steps[].points</code></td>
+<td>改完记得加 <code>test/steps.test.js</code> 的断言</td>
+</tr>
+<tr>
+<td>加/改工具（轴力、剪力…）</td>
+<td><code>core/tools.js</code> 的 <code>TOOL_GROUPS</code></td>
+<td>工具名、符号、量纲要和单位表对得上</td>
+</tr>
+<tr>
+<td>改目标驱动判分</td>
+<td><code>core/target.js</code> 的 <code>judgeTargetStep</code>；题目 JSON 的 <code>given</code> / <code>targets</code></td>
+<td>公式分和数值分是分开算的</td>
+</tr>
+<tr>
+<td>改方程组判分</td>
+<td><code>core/target.js</code> 的 <code>judgeEquation</code> / <code>judgeSystem</code>；题目 JSON 的 <code>equations</code> / <code>unknowns</code></td>
+<td>判的是「同一解集」，不是字符串</td>
+</tr>
+<tr>
+<td>加一个新希腊字母</td>
+<td><code>text.js</code> 的 <code>GREEK_UNICODE</code> + <code>tokenizer.js</code> 的 <code>GREEK_WORDS</code> + <code>latex.js</code> 的 <code>GREEK_TEX</code></td>
+<td></td>
+</tr>
+<tr>
+<td>支持 <code>5%</code>、<code>千米</code> 之类</td>
+<td><code>text.js</code> 的 <code>CHAR_MAP</code>，或 <code>tokenizer.js</code> 加规则</td>
+<td>归一化是第一步</td>
+</tr>
+<tr>
+<td>让 <code>σ1</code> 也认成 <code>sigma_1</code></td>
+<td><code>tokenizer.js</code> 的希腊字母分支（<code>readSubscript</code> 调用处）</td>
+<td>只对希腊字母做，别动普通字母</td>
+</tr>
+<tr>
+<td>符号名不一致时的提示</td>
+<td><code>judge.js</code> → <code>judgeFormula()</code> 里 <code>missing</code> / <code>extra</code> 那段</td>
+<td></td>
+</tr>
+<tr>
+<td>「没法判断」时允许自评</td>
+<td><code>practice.js</code> → <code>resultCard()</code> + records 加字段</td>
+<td>练习 #10</td>
+</tr>
+<tr>
+<td>报错文案</td>
+<td><code>core/errors.js</code>、<code>tokenizer.js</code> / <code>parser.js</code> 里的 <code>throw new ParseError(...)</code></td>
+<td>报错带位置，别再改回去</td>
+</tr>
+</tbody></table>
+<h3>题库与数据</h3>
+<table>
+<thead>
+<tr>
+<th>我想加/改</th>
+<th>打开哪里</th>
+<th>备注</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>加一个字段（难度、来源、标签）</td>
+<td><code>store.js</code> → <code>sanitizeQuestion()</code> → <code>library.js</code> 表单 → 展示处</td>
+<td>有完整清单，见第 3 节 C</td>
+</tr>
+<tr>
+<td>编辑已有题目</td>
+<td><code>library.js</code> 的 <code>draft</code> 回填 + <code>store.js</code> 新增 <code>updateQuestion()</code></td>
+<td>练习 #5，目前只能删了重录</td>
+</tr>
+<tr>
+<td>题库搜索 / 按章节筛选</td>
+<td><code>library.js</code> → <code>listCard()</code></td>
+<td>现在是按科目分组平铺</td>
+</tr>
+<tr>
+<td>导入导出格式</td>
+<td><code>store.js</code> → <code>exportJson()</code> / <code>importJson()</code></td>
+<td>导入会重新生成 id，不会撞车</td>
+</tr>
+<tr>
+<td>换存储（IndexedDB / 后端 API）</td>
+<td>只改 <code>store.js</code> 的 <code>loadState()</code> / <code>saveState()</code></td>
+<td><strong>保持这两个函数的签名，其他文件一行都不用动</strong></td>
+</tr>
+<tr>
+<td>兼容老数据</td>
+<td><code>store.js</code> → <code>loadState()</code> + <code>sanitizeQuestion()</code></td>
+<td>缺字段就补默认值，坏数据直接丢</td>
+</tr>
+</tbody></table>
+<h3>统计</h3>
+<table>
+<thead>
+<tr>
+<th>我想加</th>
+<th>打开哪里</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>按章节 / 知识点统计</td>
+<td><code>store.js</code> → <code>statsFor()</code> 加分组，<code>stats.js</code> 加一张表</td>
+</tr>
+<tr>
+<td>错题本导出 CSV</td>
+<td><code>stats.js</code> → <code>wrongList()</code>，用 <code>Blob</code> 下载（抄题库页的导出）</td>
+</tr>
+<tr>
+<td>最近作答显示条数</td>
+<td><code>store.js</code> → <code>statsFor()</code> 里 <code>slice(-12)</code></td>
+</tr>
+<tr>
+<td>正确率趋势图</td>
+<td><code>stats.js</code> 新写一个函数；数据从 <code>state.records</code> 按天分组</td>
+</tr>
+</tbody></table>
+<hr>
+<h2>3. 三个完整示范</h2>
+<h3>A. 加「上一题」按钮（约 20 分钟）</h3>
+<p><strong>第 1 步</strong>：在 <code>practice.js</code> 里 <code>next()</code> 旁边加：</p>
+<pre><code class="language-js">function previous(ctx) {
+  if (session.index === 0) return;
+  session.index -= 1;
+  resetQuestionState(); // 清空输入、结果、选中项
+  ctx.render();
+}
+</code></pre>
+<p><strong>第 2 步</strong>：改 <code>actionBar()</code> 的「已提交」分支：</p>
+<pre><code class="language-js">bar.append(
+  h(
+    &#39;button&#39;,
+    { class: &#39;btn btn-ghost&#39;, disabled: session.index === 0, onClick: () =&gt; previous(ctx) },
+    &#39;上一题&#39;,
+  ),
+);
+bar.append(h(&#39;button&#39;, { class: &#39;btn btn-primary&#39;, onClick: () =&gt; next(ctx) }, &#39;下一题&#39;));
+bar.append(h(&#39;button&#39;, { class: &#39;btn btn-ghost&#39;, onClick: () =&gt; retryCurrent(ctx) }, &#39;重做本题&#39;));
+</code></pre>
+<p><strong>第 3 步</strong>：验收</p>
+<ul>
+<li>第 2 题点「上一题」→ 回到第 1 题，输入框是空的、没有结果面板</li>
+<li>第 1 题时按钮是灰的（<code>disabled</code>）</li>
+<li><code>npm test</code> 仍然全过（这个改动不碰 core）</li>
+</ul>
+<p><strong>想清楚一件事</strong>：<code>session.answered</code> / <code>session.correct</code> 是&quot;本轮计数&quot;，回退不会减少它——这是有意的，不然反复重做能把正确率刷到 100%。</p>
+<h3>B. 支持 <code>log2</code>（约 30 分钟）</h3>
+<p><strong>改三个文件，每个一行</strong>：</p>
+<pre><code class="language-js">// 1. src/core/tokenizer.js
+export const FUNCTIONS = new Set([&#39;sqrt&#39;, &#39;sin&#39;, &#39;cos&#39;, &#39;tan&#39;, &#39;ln&#39;, &#39;log&#39;, &#39;log2&#39;, &#39;lg&#39;, &#39;exp&#39;, &#39;abs&#39;]);
+
+// 2. src/core/evaluate.js 的 FUNCS
+log2: { arity: 1, fn: Math.log2 },
+
+// 3. src/core/latex.js 的 FUNC_TEX
+log2: &#39;\\log_{2}&#39;,
+</code></pre>
+<p><strong>不用动的部分</strong>：<code>KNOWN_WORDS</code> 是从 <code>FUNCTIONS</code> 自动生成的，而且按长度倒序排过，所以 <code>log2</code> 不会被 <code>log</code> 抢先匹配。这个是 tokenizer 已经处理好的细节。</p>
+<p><strong>加测试</strong>（<code>test/engine.test.js</code>）：</p>
+<pre><code class="language-js">assert.equal(value(&#39;log2(8)&#39;), 3);
+assert.equal(tex(parse(&#39;log2(8)&#39;)), &#39;\\log_{2}\\left(8\\right)&#39;);
+</code></pre>
+<p><strong>验收</strong>：<code>npm test</code> 全过；练习页输入 <code>log2(8)</code> 预览显示成 log₂(8)，标准答案写 <code>log2(8)</code> 也能判对。</p>
+<h3>C. 加「难度」字段（清单，约 40 分钟）</h3>
+<p>按这个顺序改，中间不会出现&quot;页面崩了但不知道哪一步&quot;：</p>
+<ol>
+<li><code>store.js</code> → <code>sanitizeQuestion()</code> 里加一行：<pre><code class="language-js">difficulty: Math.min(5, Math.max(1, Number(raw.difficulty) || 1)),
+</code></pre>
+（<code>sanitizeQuestion</code> 是白名单式赋值，不加这行，字段会被丢掉）</li>
+<li><code>library.js</code> → <code>draft</code> 加 <code>difficulty: 1</code>；<code>formCard()</code> 里加一个 1–5 的 <code>select</code>，<code>onChange</code> 写进 <code>draft</code></li>
+<li><code>library.js</code> → <code>listCard()</code> 的 chips 里显示难度</li>
+<li><code>practice.js</code> → <code>questionCard()</code> 的 chips 里显示难度</li>
+<li>导入导出不用改：<code>exportJson()</code> 是整体展开，新字段自动带上</li>
+<li><code>npm test</code> + 刷新页面，存一道题看能不能读回来</li>
+</ol>
+<hr>
+<h2>4. 调试三招</h2>
+<p><strong>① 在浏览器 Console 里直接玩判题</strong></p>
+<pre><code class="language-js">const { judgeFormula } = await import(&#39;/src/core/judge.js&#39;);
+judgeFormula(&#39;M*y/I_z&#39;, &#39;y*M/Iz&#39;);      // 看 verdict 和 reason
+judgeFormula(&#39;2*N/A&#39;, &#39;4*N/A&#39;).reason;  // 看&quot;差 2 倍&quot;的提示
+</code></pre>
+<p><strong>② 看语法树长什么样</strong></p>
+<pre><code class="language-js">const { parse } = await import(&#39;/src/core/parser.js&#39;);
+console.log(JSON.stringify(parse(&#39;2x^2 + 1&#39;), null, 2));
+</code></pre>
+<p><strong>③ 看原始存储</strong></p>
+<pre><code class="language-js">JSON.parse(localStorage.getItem(&#39;study-review:v1&#39;));
+</code></pre>
+<p>另外：F12 → Sources → 在 <code>judge.js</code> 的 <code>if (!closeTo(...))</code> 那行下断点，做一道错题，看每一组代入值。</p>
+<hr>
+<h2>5. 六个坑</h2>
+<ol>
+<li><strong><code>core/</code> 里不能出现 <code>document</code> / <code>window</code></strong>。这些文件要能在 node 里跑（测试依赖这一点）。要操作 DOM，把结果传回 <code>ui/</code> 再画。</li>
+<li><strong>改 store 结构要兼容旧数据</strong>。<code>sanitizeQuestion</code> 是白名单，加了字段记得在那里补默认值，否则老题目读出来没这个字段。</li>
+<li><strong>KaTeX 必须在 module 之前加载</strong>。<code>index.html</code> 里 <code>katex.min.js</code> 那行在 <code>main.js</code> 之前，顺序别调。</li>
+<li><strong>别动 <code>vendor/</code></strong>。里面是原样的 KaTeX 发行文件，改了升级会很痛苦。</li>
+<li><strong><code>run.bat</code> 必须 CRLF</strong>。上次双击闪退就是编辑器把它存成了 LF；<code>.editorconfig</code> 已经写了规则，但换编辑器后仍要留意。</li>
+<li><strong>改判题一定跑 <code>npm test</code>，改 UI 一定开 smoke 页</strong>。这两道保险花不了 10 秒，能省你半小时。</li>
+</ol>
+<p>还有一个不是坑但容易误会：<strong><code>session</code> 是模块级变量，刷新页面就重置</strong>。当前做到第几题不跨刷新保存，这是有意的简化。</p>
+<hr>
+<h2>6. 和 C++ 的接口在哪</h2>
+<p><code>src/core/</code> 就是为移植准备的：全是纯函数、不碰 DOM、没有第三方依赖。</p>
+<table>
+<thead>
+<tr>
+<th>JS</th>
+<th>C++ 对应</th>
+<th>难度</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>core/text.js</code></td>
+<td><code>text.cpp</code>（字符归一化）</td>
+<td>★</td>
+</tr>
+<tr>
+<td><code>core/tokenizer.js</code></td>
+<td><code>tokenizer.cpp</code></td>
+<td>★★</td>
+</tr>
+<tr>
+<td><code>core/parser.js</code></td>
+<td><code>parser.cpp</code>（递归下降直接翻译）</td>
+<td>★★</td>
+</tr>
+<tr>
+<td><code>core/evaluate.js</code></td>
+<td><code>evaluate.cpp</code>（<code>std::pow</code>、<code>std::sqrt</code>）</td>
+<td>★</td>
+</tr>
+<tr>
+<td><code>core/simplify.js</code></td>
+<td><code>simplify.cpp</code>（递归 + 规范化）</td>
+<td>★★★</td>
+</tr>
+<tr>
+<td><code>core/judge.js</code></td>
+<td><code>judge.cpp</code>（随机数用 <code>std::mt19937</code>）</td>
+<td>★★★</td>
+</tr>
+</tbody></table>
+<p><strong>移植验收标准</strong>：<code>test/engine.test.js</code> 里每一条断言，C++ 版本都要过。同一批用例、两种语言，才能证明搬得对。</p>
+<p>再往上就是 <code>POST /api/judge</code>：前端只改 <code>practice.js</code> 里 <code>judgeQuestion(...)</code> 那一行，本地判题留作离线兜底。</p>
+
+</article>
+</div>
+</body>
+</html>

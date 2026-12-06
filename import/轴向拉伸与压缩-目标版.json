@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "exportedAt": "2026-12-06T00:00:00.000Z",
+  "questions": [
+    {
+      "type": "target",
+      "subject": "理论力学",
+      "chapter": "轴向拉伸与压缩",
+      "kp": "拉压杆强度设计",
+      "prompt": "刚性杆 ED 长 l = 2 m，E 端铰接于墙，D 端由竖杆 AD（杆 1）支承；A 点由斜杆 AB（杆 2）拉住，AB 与水平线夹角 α = 30°，另有一根水平链杆把 A 与墙相连（不要求计算）。ED 上作用均布载荷 q = 300 kN/m。杆 1、杆 2 各由两根等边角钢组成，材料许用应力 [σ] = 170 MPa。试求杆 1、杆 2 的轴力和所需截面积。",
+      "image": "import/轴向拉伸与压缩题1.png",
+      "given": [
+        { "symbol": "q", "label": "均布载荷", "value": "300", "unit": "kN/m" },
+        { "symbol": "l", "label": "杆长", "value": "2", "unit": "m" },
+        { "symbol": "alpha", "label": "夹角", "value": "30", "unit": "°" },
+        { "symbol": "sigma_allow", "label": "许用应力", "value": "170", "unit": "MPa" }
+      ],
+      "locations": [
+        { "id": "1", "name": "杆 1（AD）" },
+        { "id": "2", "name": "杆 2（AB）" }
+      ],
+      "targets": [
+        {
+          "tool": "axialForce",
+          "location": "1",
+          "symbol": "F_N1",
+          "formula": "q*l/2",
+          "unit": "kN",
+          "points": { "formula": 5, "value": 5 }
+        },
+        {
+          "tool": "axialForce",
+          "location": "2",
+          "symbol": "F_N2",
+          "formula": "F_N1/sin(alpha)",
+          "unit": "kN",
+          "points": { "formula": 5, "value": 5 }
+        },
+        {
+          "tool": "area",
+          "location": "1",
+          "symbol": "A_1",
+          "formula": "F_N1/sigma_allow",
+          "unit": "mm^2",
+          "points": { "formula": 5, "value": 5 }
+        },
+        {
+          "tool": "area",
+          "location": "2",
+          "symbol": "A_2",
+          "formula": "F_N2/sigma_allow",
+          "unit": "mm^2",
+          "points": { "formula": 5, "value": 5 }
+        }
+      ],
+      "solution": [
+        "取刚性杆 ED：ΣM_E = 0，F_N1·l − q·l·(l/2) = 0，得 F_N1 = ql/2 = 300 kN。",
+        "取节点 A：ΣY = 0，F_N2·sinα − F_N1 = 0，得 F_N2 = 600 kN。",
+        "强度条件：A1 ≥ F_N1/[σ] = 1765 mm²，A2 ≥ F_N2/[σ] = 3529 mm²。"
+      ]
+    }
+  ]
+}

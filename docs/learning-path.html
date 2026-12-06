@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StudyReview · 学习路线</title>
+<style>
+:root {
+  --bg: #f5f6fa; --panel: #fff; --ink: #1a1d29; --ink-soft: #454c60;
+  --muted: #7b8298; --line: #e5e8f1; --accent: #4b5fd6; --accent-soft: #eef0ff;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; padding: 0; background: #f5f6fa; color: var(--ink);
+  font-family: "Segoe UI", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  line-height: 1.75; font-size: 15.5px;
+  -webkit-font-smoothing: antialiased;
+}
+.page { max-width: 920px; margin: 0 auto; padding: 34px 24px 90px; }
+.banner {
+  margin-bottom: 16px; padding: 10px 16px; border-radius: 10px;
+  background: var(--accent-soft); color: #3546b8; font-size: 13px;
+}
+.banner code { background: #fff; color: #3546b8; }
+article.markdown-body {
+  padding: 40px 46px 48px; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 16px; box-shadow: 0 1px 2px rgba(23,28,50,.05), 0 12px 30px rgba(23,28,50,.06);
+  overflow-wrap: break-word;
+}
+h1 { font-size: 30px; margin: 0 0 20px; letter-spacing: .3px; }
+h2 { font-size: 21px; margin: 36px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+h3 { font-size: 17px; margin: 26px 0 10px; }
+p { margin: 10px 0; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+ul, ol { padding-left: 1.5em; margin: 10px 0; }
+li { margin: 4px 0; }
+li > p { margin: 4px 0; }
+strong { font-weight: 650; }
+code {
+  font-family: "Cascadia Code", Consolas, "Courier New", monospace; font-size: .9em;
+  padding: 2px 6px; border-radius: 5px; background: #eef0ff; color: #3546b8;
+}
+pre {
+  margin: 14px 0; padding: 14px 18px; overflow: auto; border-radius: 10px;
+  background: #f7f8fc; border: 1px solid var(--line); line-height: 1.6;
+}
+pre code { padding: 0; background: transparent; color: var(--ink-soft); font-size: 13px; }
+table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14px; }
+th, td { padding: 8px 12px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { background: #f8f9fe; font-weight: 600; }
+blockquote {
+  margin: 16px 0; padding: 6px 16px; border-left: 3px solid #c9d0f5;
+  background: #fafbff; color: var(--ink-soft);
+}
+blockquote p { margin: 6px 0; }
+hr { border: none; border-top: 1px solid var(--line); margin: 30px 0; }
+img { max-width: 100%; border-radius: 12px; border: 1px solid var(--line); }
+@media (max-width: 700px) {
+  article.markdown-body { padding: 22px 18px 28px; }
+  .page { padding: 18px 12px 60px; }
+  h1 { font-size: 24px; }
+  table { font-size: 13px; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+<div class="banner">这是 Markdown 文档的网页版，双击就能看。改内容请改对应的 <code>.md</code> 文件，然后运行 <code>pwsh -File tools/build-docs.ps1</code> 重新生成。</div>
+<article class="markdown-body">
+<h1>从这份代码学 JavaScript</h1>
+<p>这份文档不是语法教程，而是「读什么、想什么、动手改什么」。按顺序走一遍，这个项目里用到的 JS 基本就都见过了。</p>
+<hr>
+<h2>一、建议的阅读顺序</h2>
+<p>每步都标了「看的时候想什么」，带着问题读比从头看到尾有效得多。</p>
+<h3>1. <code>index.html</code> + <code>src/main.js</code>（约 10 分钟）</h3>
+<ul>
+<li><code>index.html</code> 里只有一个空 <code>&lt;main id=&quot;view&quot;&gt;</code>，所有界面都是 JS 建出来的。</li>
+<li><code>main.js</code> 只做三件事：拿 <code>location.hash</code> 决定显示哪页、渲染顶栏、把 <code>state / save / go / render</code> 打包成 <code>ctx</code> 传给各个视图。</li>
+<li>想一想：为什么视图函数都收 <code>(root, ctx)</code> 两个参数，而不是直接 import 全局变量？
+（答案：好测试、好复用；<code>test/browser-smoke.html</code> 就是自己造了个 <code>ctx</code> 跑起来的。）</li>
+</ul>
+<h3>2. <code>src/ui/dom.js</code>（15 分钟）</h3>
+<ul>
+<li><code>h(tag, props, ...children)</code> 是 30 行的「迷你 React」：创建元素、设属性、挂事件、塞子节点。</li>
+<li>注意 <code>...children</code> 和 <code>children.flat(Infinity)</code>：为什么需要 flat？（因为调用处会写 <code>...items.map(...)</code> 和条件表达式，层级会嵌套。）</li>
+<li>注意 <code>key.startsWith(&#39;on&#39;)</code> 那一段：<code>onClick</code> → <code>addEventListener(&#39;click&#39;)</code>。</li>
+<li><code>renderMath</code> 里的 <code>globalThis.katex?.render</code>：可选链，KaTeX 没加载也不会炸。</li>
+</ul>
+<h3>3. <code>src/store.js</code>（15 分钟）</h3>
+<ul>
+<li><code>loadState</code> / <code>saveState</code> 就是 <code>localStorage.getItem</code> + <code>JSON.parse</code> 包一层 try/catch。</li>
+<li><code>sanitizeQuestion</code> 是「外部数据不可信」的示范：字段类型、必填、选择题选项数量全都要校验，坏数据丢掉而不是让页面崩。</li>
+<li><code>statsFor</code> 一次遍历 + <code>Map</code> 分组，是统计类代码的常见写法。</li>
+<li>动手：在 Console 里执行 <code>localStorage.getItem(&#39;study-review:v1&#39;)</code> 看看原始字符串。</li>
+</ul>
+<h3>4. <code>src/core/text.js</code> → <code>tokenizer.js</code> → <code>parser.js</code>（1 小时，重点）</h3>
+<p>这是整个项目的核心，也是最像「编译原理」的部分。</p>
+<ul>
+<li><code>text.js</code>：先做字符归一化。为什么要抢在 NFKC 前面处理 <code>²</code>？（因为 NFKC 会把 <code>x²</code> 变成 <code>x2</code>，那就成了 x 乘 2。）</li>
+<li><code>tokenizer.js</code>：<ul>
+<li>一个 <code>while (i &lt; text.length)</code> 循环，每次吃掉一个 token。</li>
+<li><code>matchKnownWord</code> 为什么要按长度倒序？（<code>epsilon</code> 不能被切成 <code>e</code>+<code>psi</code>+<code>lon</code>。）</li>
+<li>为什么要判断「下一个字符不是字母数字」？（<code>sinx</code> 不能被当成 <code>sin</code>。）</li>
+<li>下标是「粘」在符号上的：<code>I_z</code> 是一个 token，不是三个。</li>
+</ul>
+</li>
+<li><code>parser.js</code>：递归下降。每个函数负责一档优先级，遇到更高优先级就调下一层：<ul>
+<li><code>parseExpression</code> 管 <code>+ -</code></li>
+<li><code>parseTerm</code> 管 <code>* /</code> 和隐式乘法</li>
+<li><code>parseUnary</code> 管正负号</li>
+<li><code>parsePower</code> 管 <code>^</code>（注意它调 <code>parseUnary</code>，所以 <code>2^-1</code>、<code>2^3^2</code> 都对）</li>
+<li><code>parsePrimary</code> 管数字、符号、函数调用、括号</li>
+</ul>
+</li>
+<li>想清楚一个例子：<code>-x^2</code> 为什么是 <code>-(x^2)</code> 而不是 <code>(-x)^2</code>？</li>
+<li>动手：在 Console 里 <code>const { parse } = await import(&#39;/src/core/parser.js&#39;); console.log(parse(&#39;2x^2&#39;))</code>，展开看看树的形状。</li>
+</ul>
+<h3>5. <code>src/core/ast.js</code> + <code>evaluate.js</code>（20 分钟）</h3>
+<ul>
+<li><code>walk</code> 是标准的树遍历；<code>symbolsOf</code> 用 <code>Set</code> 去重。</li>
+<li><code>evaluate</code> 就是一个大 switch，加上 <code>env</code>（符号 → 数值）和几个 <code>Math.*</code> 函数。</li>
+<li>注意 <code>Math.pow(-1, 0.5)</code> 返回 <code>NaN</code>——判题时用它来表示「这组数算不了」。</li>
+</ul>
+<h3>6. <code>src/core/simplify.js</code>（40 分钟，值得细看）</h3>
+<ul>
+<li>先把加法和乘法「展平」成数组（<code>collectTerms</code> / <code>collectFactors</code>），处理完再重建树。</li>
+<li><code>coefficientOf</code> 把 <code>2*x</code> 拆成 <code>{coef: 2, base: x}</code>，这样 <code>2x+3x</code> 才能合并成 <code>5x</code>。</li>
+<li><code>rebuildSum</code> 里有几处细节：常数项单独累计、系数为 0 的项丢掉、首项是负数时把正项提前（否则显示成 <code>-a+b</code> 很难看）。</li>
+<li><code>rebuildProduct</code> 的展开分支有个坑：数字系数在收集阶段被提出来了，展开时必须把它发回每一项，否则 <code>2*(x+3)</code> 会变成 <code>x+3</code>。（这个 bug 真出现过，测试里就有一条守着它。）</li>
+<li>想一想：为什么化简<strong>故意不</strong>给乘法因子排序？（为了显示顺序符合书写习惯，比如保持 <code>E*A</code> 而不是 <code>A*E</code>。代价是结构判等命中率低一点，交给抽样兜底。）</li>
+</ul>
+<h3>7. <code>src/core/latex.js</code>（20 分钟）</h3>
+<ul>
+<li>输入是 AST 而不是原文，所以 <code>N*l/(E*A)</code> 才能变成 <code>\frac{Nl}{EA}</code>。</li>
+<li><code>joinTex</code> 那几行解决的是 <code>\pi</code> + <code>r</code> 拼成 <code>\pir</code> 的问题——这是只有真跑过 KaTeX 才会发现的 bug，<code>test/latex-render.test.js</code> 就是为它写的。</li>
+<li>想一想：为什么要自己写这个，而不是找个「文本转 LaTeX」的库？（因为要先有 AST；而且这正是练习递归 + 字符串处理的好机会。）</li>
+</ul>
+<h3>8. <code>src/core/judge.js</code>（30 分钟，最重要）</h3>
+<ul>
+<li>五个步骤都在文件头注释里，按顺序读。</li>
+<li>注意 <code>makeRng</code>（mulberry32）：为什么判题要用固定种子？（同一道题每次结果稳定，测试可复现。）</li>
+<li><code>explainMismatch</code> 里检测「整体差一个常数因子」：把几个样本的 <code>actual / expected</code> 都算出来，如果都一样就说明是系数背错了。这个提示比「错了」有用得多。</li>
+<li>想一想：如果两个表达式只在 <code>x = 1</code> 处不等，抽样能发现吗？（很可能发现不了。这是抽样法的固有代价，文档里写进了「已知限制」。）</li>
+</ul>
+<h3>9. <code>src/ui/practice.js</code>（40 分钟）</h3>
+<ul>
+<li>模块级的 <code>session</code> 对象就是「练习页的全部状态」：当前筛选、队列、第几题、输入、结果。</li>
+<li><code>ensureSession</code> 用一个「签名」判断要不要重建队列——只答了一题不能重建，否则结果就没了。</li>
+<li><code>submit</code> 里：判题 → 写记录 → <code>ctx.save()</code> → <code>ctx.render()</code>。整个页面重画，简单粗暴但不容易出状态不一致的 bug。</li>
+<li>单选题是个例外：它只改 class，不整页重画，否则焦点和动画都会跳。</li>
+<li>找一找 <code>session.revealed</code> 控制了多少地方（输入框禁用、按钮切换、结果面板出现）。</li>
+</ul>
+<h3>10. <code>src/ui/library.js</code> + <code>stats.js</code>（30 分钟）</h3>
+<ul>
+<li>表单的 <code>draft</code> 对象：为什么输入时不重画页面，只更新 <code>draft</code>？（重画会丢焦点。）</li>
+<li>只有「切换题型」这种结构性变化才 <code>ctx.render()</code>。</li>
+<li><code>File.text()</code> + <code>Blob</code> + <code>URL.createObjectURL</code> 是浏览器里读写文件的固定套路，抄下来不亏。</li>
+</ul>
+<hr>
+<h2>二、JS 知识点 → 代码位置</h2>
+<table>
+<thead>
+<tr>
+<th>知识点</th>
+<th>去哪儿看</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>ES 模块 <code>import/export</code></td>
+<td>每个文件头部；<code>package.json</code> 的 <code>&quot;type&quot;: &quot;module&quot;</code></td>
+</tr>
+<tr>
+<td>箭头函数、闭包</td>
+<td><code>practice.js</code> 的 <code>updatePreview</code>（捕获了 <code>preview</code> 和 <code>session</code>）</td>
+</tr>
+<tr>
+<td>递归</td>
+<td><code>parser.js</code> 的四个 parse 函数、<code>ast.walk</code>、<code>simplify.simp</code></td>
+</tr>
+<tr>
+<td>数组方法 <code>map/filter/find/some/every/flat</code></td>
+<td><code>store.statsFor</code>、<code>practice.basePool</code>、<code>judge</code> 的 <code>filter</code></td>
+</tr>
+<tr>
+<td><code>Map</code> / <code>Set</code></td>
+<td><code>symbolsOf</code>、<code>statsFor</code> 的分组、<code>wrongIdSet</code></td>
+</tr>
+<tr>
+<td>展开语法、解构</td>
+<td><code>simplify.collectTerms</code>（<code>[...a, ...b]</code>）、<code>library.validateDraft</code>（<code>{ ...draft, choices }</code>）</td>
+</tr>
+<tr>
+<td>可选链 <code>?.</code>、空值合并 <code>??</code></td>
+<td><code>dom.renderMath</code>、<code>judge</code>、<code>stats</code> 到处都有</td>
+</tr>
+<tr>
+<td>模板字符串</td>
+<td><code>judge.js</code> 里拼判题理由</td>
+</tr>
+<tr>
+<td>DOM：<code>createElement</code> / <code>append</code> / <code>classList</code> / <code>textContent</code></td>
+<td><code>ui/dom.js</code> 全文</td>
+</tr>
+<tr>
+<td>事件：<code>addEventListener</code>、<code>event.target</code>、<code>preventDefault</code></td>
+<td><code>practice.js</code> 的输入框和 Enter、<code>library.js</code> 的表单提交</td>
+</tr>
+<tr>
+<td>表单控件：<code>input/select/textarea/radio/checkbox/file</code></td>
+<td><code>library.js</code>、<code>practice.js</code> 的 <code>filterBar</code></td>
+</tr>
+<tr>
+<td><code>localStorage</code> + <code>JSON</code></td>
+<td><code>store.js</code></td>
+</tr>
+<tr>
+<td><code>Blob</code> + <code>URL.createObjectURL</code> + 下载</td>
+<td><code>library.js</code> 的「导出 JSON」</td>
+</tr>
+<tr>
+<td><code>File.text()</code> + <code>async/await</code></td>
+<td><code>library.js</code> 的「导入 JSON」</td>
+</tr>
+<tr>
+<td>伪随机数</td>
+<td><code>judge.js</code> 的 <code>makeRng</code>（mulberry32）</td>
+</tr>
+<tr>
+<td>正则</td>
+<td><code>text.js</code>、<code>tokenizer.js</code>、<code>latex.js</code> 的 <code>subTex</code></td>
+</tr>
+<tr>
+<td>自定义错误 + <code>try/catch</code></td>
+<td><code>core/errors.js</code>、<code>judge</code> 的解析兜底</td>
+</tr>
+<tr>
+<td>CSS 变量、Flex、Grid、媒体查询</td>
+<td><code>styles/app.css</code>（<code>:root</code>、<code>.compare</code>、<code>@media</code>）</td>
+</tr>
+<tr>
+<td>测试</td>
+<td><code>test/engine.test.js</code>（<code>node:test</code> + <code>assert</code>）</td>
+</tr>
+</tbody></table>
+<hr>
+<h2>三、12 道练习题</h2>
+<p>难度：★ 入门，★★ 需要读懂现有代码，★★★ 要自己设计一点东西。</p>
+<h3>★ 1. 换主题色</h3>
+<p>改 <code>src/styles/app.css</code> 的 <code>:root</code> 里 <code>--accent</code>、<code>--accent-strong</code>、<code>--accent-soft</code>。
+<strong>验收</strong>：按钮、公式横幅、标签、输入框聚焦光晕同时变色——体会 CSS 变量的作用。</p>
+<h3>★ 2. 练习页加「上一题」</h3>
+<p>改 <code>src/ui/practice.js</code>：新增 <code>previous(ctx)</code>，在 <code>actionBar</code> 里加按钮。
+<strong>注意</strong>：第一题时禁用；回到上一题要调 <code>resetQuestionState()</code>，不能带着上次的结果。
+<strong>验收</strong>：答完两题后回到上一题，输入框是空的、没有结果面板。</p>
+<h3>★ 3. 顶部显示「本机题库大小」</h3>
+<p>改 <code>src/main.js</code> 的 <code>renderNav</code>，在「题库」标签后面加上题数，比如 <code>题库（8）</code>。
+<strong>验收</strong>：删一题、切页面，数字跟着变。</p>
+<h3>★★ 4. 统计页加「按章节正确率」</h3>
+<p>改 <code>src/ui/stats.js</code>：用 <code>Map</code> 按 <code>subject + &#39;/&#39; + chapter</code> 分组，算每题的正确率。
+<strong>提示</strong>：<code>statsFor</code> 只给了科目维度，章节要自己从 <code>ctx.state.records</code> + <code>questions</code> 里算。
+<strong>验收</strong>：至少有两章数据时表格显示合理；没有作答的章节显示 <code>—</code>。</p>
+<h3>★★ 5. 题库支持「编辑」</h3>
+<p>改 <code>src/ui/library.js</code> + <code>src/store.js</code>：</p>
+<ul>
+<li>列表每行加「编辑」，把题目塞回 <code>draft</code> 并滚到表单</li>
+<li>保存时如果是编辑，就替换而不是新增（在 store 里加 <code>updateQuestion</code>）
+<strong>验收</strong>：改完题干，题目数量不变。</li>
+</ul>
+<h3>★★ 6. 支持 <code>log2</code> 和 <code>arcsin</code></h3>
+<p>改 <code>src/core/tokenizer.js</code> 的 <code>FUNCTIONS</code>、<code>src/core/evaluate.js</code> 的 <code>FUNCS</code>、<code>src/core/latex.js</code> 的 <code>FUNC_TEX</code>。
+<strong>提示</strong>：<code>KNOWN_WORDS</code> 是由 <code>FUNCTIONS</code> 自动生成、并按长度倒序排的，所以 <code>log2</code> 不会被 <code>log</code> 抢先匹配。真正的坑是<strong>三处缺一不可</strong>：词法（tokenizer）、求值（evaluate）、排版（latex），少改一处就会出现&quot;能算但显示成 <code>\operatorname{log2}</code>&quot;或者&quot;显示对了但算不出来&quot;。
+<strong>验收</strong>：<code>log2(8)</code> 求值等于 3，排版显示成 <code>\log_{2}(8)</code>；测试里加断言。</p>
+<h3>★★ 7. <code>x*x</code> 化简成 <code>x^2</code></h3>
+<p>改 <code>src/core/simplify.js</code> 的 <code>rebuildProduct</code>：把相同因子的出现次数统计出来，变成乘方。
+<strong>验收</strong>：<code>x*x</code> 化简显示 <code>x^2</code>；<code>x*x*x</code> 是 <code>x^3</code>；<code>2*x*x</code> 是 <code>2x^2</code>；原有测试全过。</p>
+<h3>★★ 8. 让结构判等命中更多</h3>
+<p>现在 <code>M*y/I_z</code> 和 <code>y*M/I_z</code> 是靠抽样判对的（<code>kind: &#39;sample&#39;</code>）。想办法让 <code>kind</code> 变成 <code>&#39;structure&#39;</code>。
+<strong>提示</strong>：比较时用一个「排序后的 key」，显示仍然保留原顺序（<code>format()</code> 只用于比较，<code>tex()</code> 只用于显示）。
+<strong>验收</strong>：<code>judgeFormula(&#39;M*y/I_z&#39;,&#39;y*M/I_z&#39;).kind === &#39;structure&#39;</code>；界面显示顺序不变。</p>
+<h3>★★ 9. 支持百分号</h3>
+<p><code>5%</code> → <code>0.05</code>。改 <code>src/core/text.js</code>（或 tokenizer）。
+<strong>验收</strong>：数值题标准答案 <code>5%</code>，输入 <code>0.05</code> 判对；输入 <code>5</code> 判错。</p>
+<h3>★★★ 10. 「没法自动判断」时允许自评</h3>
+<p>改 <code>src/ui/practice.js</code>：<code>result.verdict === &#39;unknown&#39;</code> 时显示「我认为对 / 我认为错」两个按钮，选了之后更新这条记录（<code>records</code> 里加 <code>manual: true</code>）。
+<strong>验收</strong>：统计页能区分自动判对和自评对；自评的题也进错题本逻辑。</p>
+<h3>★★★ 11. 试卷模式</h3>
+<p>新增 <code>src/ui/paper.js</code> 和 <code>#paper</code> 路由：</p>
+<ul>
+<li><code>state.papers: [{id, title, questionIds}]</code></li>
+<li>按顺序出题，最后给「得分 + 逐题结果」
+<strong>提示</strong>：练习页的 <code>session</code> 逻辑可以复用大半，但「答完立刻给反馈」要改成「交卷后统一给」。
+<strong>验收</strong>：一张 5 题的卷子，交卷后能看到每题对错和总分。</li>
+</ul>
+<h3>★★★ 12. 把判题放到 Web Worker</h3>
+<p>新建 <code>src/core/judge.worker.js</code>，把 <code>judgeFormula</code> 做成异步调用，<code>practice.js</code> 改成 <code>await</code>。
+<strong>目的</strong>：理解主线程 / Worker 的边界，以及为什么「纯函数好搬」。
+<strong>验收</strong>：判题仍然正确；在 Console 里 <code>performance.now()</code> 对比一下有没有意义（数据量小时可能没差别，想清楚为什么）。</p>
+<hr>
+<h2>四、调试技巧</h2>
+<p><strong>1. 直接在 Console 里玩引擎</strong></p>
+<pre><code class="language-js">const { judgeFormula } = await import(&#39;/src/core/judge.js&#39;);
+console.table(judgeFormula(&#39;M*y/I_z&#39;, &#39;y*M/Iz&#39;));
+judgeFormula(&#39;2*N/A&#39;, &#39;4*N/A&#39;).reason;   // 看「差常数因子」提示
+</code></pre>
+<p><strong>2. 看语法树</strong></p>
+<pre><code class="language-js">const { parse } = await import(&#39;/src/core/parser.js&#39;);
+console.log(JSON.stringify(parse(&#39;2x^2 + 1&#39;), null, 2));
+</code></pre>
+<p><strong>3. 看原始存储</strong></p>
+<pre><code class="language-js">JSON.parse(localStorage.getItem(&#39;study-review:v1&#39;));
+</code></pre>
+<p><strong>4. 断点</strong></p>
+<p>Chrome F12 → Sources → 打开 <code>src/core/judge.js</code>，在 <code>if (!closeTo(...))</code> 那行下断点，然后去做一道错题，看每一次代入的值。</p>
+<p><strong>5. 先写测试再改</strong></p>
+<p>改 <code>core/</code> 之前，先在 <code>test/engine.test.js</code> 里写一条会失败的断言，改到它通过。比在浏览器里手点十遍快得多。</p>
+<hr>
+<h2>五、如果要把引擎搬到 C++</h2>
+<p>这份代码是照着「能直接翻译」写的，几个对应关系：</p>
+<table>
+<thead>
+<tr>
+<th>JS</th>
+<th>C++ 建议</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>tokenize()</code> 返回对象数组</td>
+<td><code>struct Token { enum Type; std::string text; double value; size_t pos; }</code>，用 <code>std::vector&lt;Token&gt;</code></td>
+</tr>
+<tr>
+<td>AST 对象 <code>{type, left, right}</code></td>
+<td><code>struct Node { enum Kind; std::string name; double value; std::unique_ptr&lt;Node&gt; left, right; std::vector&lt;std::unique_ptr&lt;Node&gt;&gt; args; }</code></td>
+</tr>
+<tr>
+<td><code>Map</code> / <code>Set</code></td>
+<td><code>std::unordered_map</code> / <code>std::unordered_set</code></td>
+</tr>
+<tr>
+<td><code>evaluate(ast, env)</code></td>
+<td><code>double eval(const Node&amp;, const std::unordered_map&lt;std::string,double&gt;&amp;)</code></td>
+</tr>
+<tr>
+<td><code>Math.pow</code></td>
+<td><code>std::pow</code></td>
+</tr>
+<tr>
+<td><code>mulberry32</code></td>
+<td><code>std::mt19937</code> + <code>std::uniform_real_distribution</code></td>
+</tr>
+<tr>
+<td>抛异常 <code>ParseError</code></td>
+<td>自定义 <code>struct ParseError : std::runtime_error</code>，带 <code>pos</code></td>
+</tr>
+<tr>
+<td><code>JSON.stringify</code></td>
+<td>引一个单头文件 JSON 库（nlohmann/json）</td>
+</tr>
+<tr>
+<td>浏览器 <code>fetch</code></td>
+<td>用 cpp-httplib 之类的轻量库开 <code>POST /api/judge</code></td>
+</tr>
+</tbody></table>
+<p><strong>顺序建议</strong>：先只搬 <code>tokenizer + parser + evaluate</code>（能算数值就行），跑通 <code>N/A</code> → 1；再加 <code>simplify</code> 和抽样判等；最后再包 HTTP。每搬一个模块，用 JS 那边的 <code>test/engine.test.js</code> 当验收清单——同一批断言，两边都要过。</p>
+<p>一个提醒：C++ 里字符串是 UTF-8 字节，中文报错文案没问题，但 <code>σ</code> 这种字符的「一个字符」和 JS 的「一个 code point」不是一回事，下标解析要按字节边界处理（或者干脆只支持 ASCII 希腊字母名，把 Unicode 输入在前端就归一化掉）。</p>
+
+</article>
+</div>
+</body>
+</html>

@@ -1,0 +1,3 @@
+# 让 .bat 永远保持 Windows 换行（CRLF）。
+# 原因：cmd 对只有 LF 的批处理会解析错乱（行被拆开），双击后一闪就退。
+*.bat text eol=crlf

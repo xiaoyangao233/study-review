@@ -1,0 +1,17 @@
+# 让不同编辑器/系统都遵守同一套基础格式。
+# 注意 [*.bat] 必须是 CRLF——cmd 对 LF 的批处理会解析错乱（run.bat 踩过这个坑）。
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+indent_size = 2
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.bat]
+end_of_line = crlf
+
+[*.md]
+trim_trailing_whitespace = false

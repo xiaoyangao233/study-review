@@ -27,6 +27,7 @@ index.html / server.js          入口 + 静态文件服务
 | `core/units.js` | 单位表与换算 | 不决定"这题用什么单位" |
 | `core/judge.js` `core/target.js` `core/tools.js` | 判题、公式/方程组判分、工具清单 | 不碰 DOM、不读写存储 |
 | `core/calculation.js` | 计算题的「量的池子」与分步计分 | 不判题、不碰 DOM |
+| `core/question.js` | 题型显示标签与筛选分类 | 不判题、不碰 DOM |
 | `store.js` | 题库读写、字段校验、导入导出、统计 | 不渲染、不判题 |
 | `ui/dom.js` | `h()` 建元素、KaTeX 渲染、toast | 不知道任何业务 |
 | `ui/practice.js` | 练习页状态机与交互 | 不直接判题（调 core）、不直接存（调 store） |

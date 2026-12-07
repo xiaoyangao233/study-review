@@ -129,7 +129,7 @@
         check('选对后判对', Boolean(root.querySelector('.badge-correct')));
 
         // ---- 空输入 ----
-        clickButton('下一题');
+        clickButton('完成本轮');
         check('一轮做完出现结算面板', root.textContent.includes('这一轮做完了'));
 
         // ---- 题库页 ----

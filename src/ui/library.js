@@ -5,6 +5,7 @@
 import { h, mathNode, renderMath, toast } from './dom.js';
 import { parse } from '../core/parser.js';
 import { tex } from '../core/latex.js';
+import { questionTypeLabel } from '../core/question.js';
 import { addQuestion, removeQuestion, importJson, exportJson } from '../store.js';
 import { SAMPLE_QUESTIONS } from '../sample.js';
 
@@ -409,73 +410,87 @@ function listCard(ctx) {
     const items = questions.filter((question) => question.subject === subject);
     card.append(h('h3', { class: 'list-heading' }, `${subject} · ${items.length} 题`));
 
-    for (const question of items) {
-      const row = h('div', { class: 'question-row' });
-      const main = h('div', { class: 'row-main' });
-      const chips = h('div', { class: 'chips' });
-      chips.append(
-        h(
-          'span',
-          { class: 'chip' },
-          question.type === 'choice'
-            ? '选择题'
-            : question.type === 'numeric'
-              ? '数值题'
-              : question.type === 'multi'
-                ? '分步题'
-                : '公式题',
-        ),
-      );
-      if (question.chapter) chips.append(h('span', { class: 'chip' }, question.chapter));
-      if (question.kp) chips.append(h('span', { class: 'chip chip-accent' }, question.kp));
+    const chapters = [...new Set(items.map((question) => question.chapter || '未分章'))];
+    for (const chapter of chapters) {
+      const chapterItems = items.filter((question) => (question.chapter || '未分章') === chapter);
+      card.append(h('h4', { class: 'list-subheading' }, `${chapter} · ${chapterItems.length} 题`));
 
-      main.append(chips, h('p', { class: 'row-prompt' }, question.prompt));
-
-      if (question.type === 'choice') {
-        main.append(
-          h(
-            'div',
-            { class: 'row-answer' },
-            h('span', { class: 'muted' }, '正确答案：'),
-            h('strong', {}, `${LETTERS[question.answerIndex]} `),
-            mathNode(question.choices[question.answerIndex] ?? ''),
-          ),
+      for (const question of chapterItems) {
+        const row = h('div', { class: 'question-row' });
+        const main = h('div', { class: 'row-main' });
+        const chips = h(
+          'div',
+          { class: 'chips' },
+          h('span', { class: 'chip chip-type' }, questionTypeLabel(question)),
         );
-      } else if (question.type === 'multi') {
-        const totalPoints = question.steps.reduce((sum, step) => sum + (Number(step.points) || 0), 0);
-        main.append(
-          h(
-            'div',
-            { class: 'row-answer' },
-            h('span', { class: 'muted' }, '分步：'),
-            `${question.steps.length} 个得分点 · 满分 ${totalPoints}`,
-          ),
-        );
-      } else {
-        const answerLine = h('div', { class: 'row-answer' }, h('span', { class: 'muted' }, '答案：'));
-        if (question.lhs) answerLine.append(mathNode(question.lhs), h('span', { class: 'muted' }, ' = '));
-        answerLine.append(mathNode(question.answer));
-        main.append(answerLine);
-      }
+        if (question.kp) chips.append(h('span', { class: 'chip chip-accent' }, question.kp));
 
-      row.append(
-        main,
-        h(
-          'button',
-          {
-            class: 'btn btn-ghost btn-danger',
-            onClick: () => {
-              if (!confirm('删除这道题？相关的作答记录也会一起删掉。')) return;
-              removeQuestion(ctx.state, question.id);
-              ctx.save();
-              toast('已删除', 'ok');
-              ctx.render();
+        main.append(chips, h('p', { class: 'row-prompt' }, question.prompt));
+
+        if (question.type === 'choice') {
+          main.append(
+            h(
+              'div',
+              { class: 'row-answer' },
+              h('span', { class: 'muted' }, '正确答案：'),
+              h('strong', {}, `${LETTERS[question.answerIndex]} `),
+              mathNode(question.choices[question.answerIndex] ?? ''),
+            ),
+          );
+        } else if (question.type === 'multi') {
+          const totalPoints = question.steps.reduce((sum, step) => sum + (Number(step.points) || 0), 0);
+          main.append(
+            h(
+              'div',
+              { class: 'row-answer' },
+              h('span', { class: 'muted' }, '分步：'),
+              `${question.steps.length} 个得分点 · 满分 ${totalPoints}`,
+            ),
+          );
+        } else if (question.type === 'target') {
+          main.append(
+            h(
+              'div',
+              { class: 'row-answer' },
+              h('span', { class: 'muted' }, '计算题：'),
+              `${question.targets.length} 个可求量 · 公式 / 方程组分步`,
+            ),
+          );
+        } else if (question.type === 'system') {
+          main.append(
+            h(
+              'div',
+              { class: 'row-answer' },
+              h('span', { class: 'muted' }, '方程组：'),
+              `${question.equations.length} 个方程 · ${question.unknowns.length} 个未知量`,
+            ),
+          );
+        } else {
+          const answerLine = h('div', { class: 'row-answer' }, h('span', { class: 'muted' }, '答案：'));
+          if (question.lhs) answerLine.append(mathNode(question.lhs), h('span', { class: 'muted' }, ' = '));
+          answerLine.append(mathNode(question.answer));
+          main.append(answerLine);
+        }
+
+        row.append(
+          main,
+          h(
+            'button',
+            {
+              class: 'btn btn-ghost btn-danger',
+              onClick: () => {
+                if (!confirm('删除这道题？相关的作答记录也会一起删掉。')) return;
+                removeQuestion(ctx.state, question.id);
+                ctx.save();
+                toast('已删除', 'ok');
+                ctx.render();
+              },
             },
-          },
-          '删除',
-        ),
-      );
-      card.append(row);
+            '删除',
+          ),
+        );
+        card.append(row);
+      }
     }
   }
 

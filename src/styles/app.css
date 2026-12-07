@@ -286,6 +286,18 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.question-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 8px 6px 12px;
+}
+
+.question-nav .btn {
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -305,6 +317,12 @@ body {
 .chip-accent {
   background: var(--accent-soft);
   color: var(--accent-strong);
+}
+
+.chip-type {
+  background: #eef0ff;
+  color: var(--accent-strong);
+  font-weight: 600;
 }
 
 .question-title {
@@ -822,6 +840,14 @@ body {
 
 .list-heading:first-of-type {
   margin-top: 4px;
+}
+
+.list-subheading {
+  margin: 14px 0 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  letter-spacing: 0.3px;
 }
 
 .question-row {

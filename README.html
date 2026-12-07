@@ -97,9 +97,9 @@ img { max-width: 100%; border-radius: 12px; border: 1px solid var(--line); }
 <li>黑窗口别关，关掉就等于停止服务；中文显示成乱码不影响使用，地址是纯 ASCII 的。</li>
 </ul>
 <p>跑测试：</p>
-<pre><code>npm test                →  79 个测试，覆盖词法 / 语法 / 化简 / LaTeX / 判题 / 单位 / 计算题计分 / 示例题
+<pre><code>npm test                →  81 个测试，覆盖词法 / 语法 / 化简 / LaTeX / 判题 / 单位 / 计算题计分 / 分类标签 / 示例题
 </code></pre>
-<p>浏览器端还有两个自测页：<a href="http://127.0.0.1:8123/test/browser-smoke.html">http://127.0.0.1:8123/test/browser-smoke.html</a>（基础流程，20 项检查）和 <a href="http://127.0.0.1:8123/test/calc-smoke.html">http://127.0.0.1:8123/test/calc-smoke.html</a>（计算题：方程组步 + 公式步，标题会变成 PASS / FAIL）。</p>
+<p>浏览器端还有三个自测页：<a href="http://127.0.0.1:8123/test/browser-smoke.html">http://127.0.0.1:8123/test/browser-smoke.html</a>（基础流程，20 项检查）、<a href="http://127.0.0.1:8123/test/calc-smoke.html">http://127.0.0.1:8123/test/calc-smoke.html</a>（计算题：方程组步 + 公式步）、<a href="http://127.0.0.1:8123/test/nav-smoke.html">http://127.0.0.1:8123/test/nav-smoke.html</a>（不交卷跳题，草稿保留）。标题会变成 PASS / FAIL。</p>
 <blockquote>
 <p>端口被占用会自动往后找 8124、8125……看黑窗口里打印的地址。
 想不自动开浏览器：<code>set NO_OPEN=1</code> 再 <code>node server.js</code>。
@@ -175,6 +175,14 @@ img { max-width: 100%; border-radius: 12px; border: 1px solid var(--line); }
 <td>有 <code>targets</code> 的题；<strong>每一步自由选公式或方程组</strong>，提交步骤不立刻给分，点「完成本题」后统一判分。公式步选工具+位置、写完整等式和数值；方程组步用同一套工具栏选未知量、写任意方程、填值。步骤可单独删除</td>
 </tr>
 <tr>
+<td><strong>做题过程</strong></td>
+<td>顶部「← 上一题 / 下一题 →」随时跳，<strong>不交卷也能跳</strong>；每道题的输入、步骤、已判结果按题目 id 保留，跳回来接着做</td>
+</tr>
+<tr>
+<td><strong>分类与筛选</strong></td>
+<td>练习页按科目 / 章节 / 题型筛；题库按「科目 → 章节」分组；卡片带题型、章节、知识点标签</td>
+</tr>
+<tr>
 <td><strong>方程组判分</strong></td>
 <td>代标准解查方程对不对、对未知量求秩查够不够、代你自己的数查自洽；错方程 / 多余方程扣分；对 B 点取矩不再要求题目列出</td>
 </tr>
@@ -223,6 +231,7 @@ img { max-width: 100%; border-radius: 12px; border: 1px solid var(--line); }
 │  │  ├─ tools.js          工具清单（轴力/剪力/弯矩/应力…全量候选）
 │  │  ├─ target.js         公式/方程组判分：公式 → 数值 → 诊断
 │  │  ├─ calculation.js    ★ 计算题：量的池子 + 分步计分（公式/方程组）
+│  │  ├─ question.js       题型标签与筛选分类
 │  │  ├─ simplify.js       化简：常数折叠、合并同类项、单向展开
 │  │  ├─ latex.js          AST → LaTeX 字符串（自己写，不是调库）
 │  │  └─ judge.js          ★ 判等：结构比较 + 随机取样；多步题按得分点判
@@ -244,9 +253,11 @@ img { max-width: 100%; border-radius: 12px; border: 1px solid var(--line); }
 │  ├─ engine.test.js       引擎单元测试（node --test）
 │  ├─ steps.test.js        多步题 + 单位判分的测试
 │  ├─ calculation.test.js  计算题量池 + 分步计分测试
+│  ├─ question.test.js     题型标签 / 筛选分类测试
 │  ├─ latex-render.test.js 用 node:vm 跑 KaTeX，确认生成的 LaTeX 不报错
 │  ├─ browser-smoke.html   浏览器端基础流程自测（真 DOM、真点击）
-│  └─ calc-smoke.html      计算题分步流程自测（方程组步 + 公式步）
+│  ├─ calc-smoke.html      计算题分步流程自测（方程组步 + 公式步）
+│  └─ nav-smoke.html       不交卷跳题 / 草稿保留自测
 │
 ├─ vendor/katex/           本地 KaTeX（js + css + woff2 字体，离线可用）
 ├─ docs/

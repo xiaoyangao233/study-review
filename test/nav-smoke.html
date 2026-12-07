@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>RUNNING</title>
+<script src="../vendor/katex/katex.min.js"></script>
+</head>
+<body>
+<div id="view"></div>
+<script type="module">
+import { renderPractice } from '../src/ui/practice.js';
+import { sanitizeQuestion, saveState } from '../src/store.js';
+import { SAMPLE_QUESTIONS } from '../src/sample.js';
+
+const fail = (message) => {
+  document.title = 'FAIL ' + message;
+};
+window.addEventListener('error', (event) => fail(event.message));
+window.addEventListener('unhandledrejection', (event) => fail(String(event.reason)));
+
+try {
+  const data = await (await fetch('../import/简支梁-方程组.json')).json();
+  const state = {
+    version: 1,
+    questions: [sanitizeQuestion(data.questions[0]), sanitizeQuestion(SAMPLE_QUESTIONS[0])],
+    records: [],
+  };
+  const root = document.getElementById('view');
+  const ctx = {
+    state,
+    root,
+    save: () => saveState(state),
+    render: () => renderPractice(root, ctx),
+    go: () => {},
+    startWrongOnly: () => {},
+  };
+
+  const qa = (selector) => [...root.querySelectorAll(selector)];
+  const q = (selector) => root.querySelector(selector);
+  const clickText = (text) => {
+    const button = qa('button').find((item) => item.textContent.trim() === text);
+    if (!button) throw new Error(`找不到按钮「${text}」`);
+    button.click();
+  };
+  const setSelect = (element, value) => {
+    element.value = value;
+    element.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  const setInput = (element, value) => {
+    element.value = value;
+    element.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+
+  renderPractice(root, ctx);
+  if (!root.innerText.includes('第 1 / 2 题')) throw new Error('初始不是第 1/2 题');
+
+  // 第 1 题是计算题：填一半公式，不提交，直接跳题
+  clickText('公式');
+  let selects = qa('.target-palette select');
+  setSelect(selects[0], 'reaction');
+  selects = qa('.target-palette select');
+  setSelect(selects[1], 'A');
+  setInput(q('.target-formula'), 'F_A = F*(l-a)/l');
+  setInput(q('.target-value'), '7.5 kN');
+  clickText('下一题 →');
+
+  if (!root.innerText.includes('第 2 / 2 题')) throw new Error('下一题没生效');
+  if (!q('.answer-input')) throw new Error('第 2 题没渲染');
+  setInput(q('.answer-input'), 'N/A');
+  if (state.records.length !== 0) throw new Error('没交卷却写入了作答记录');
+
+  // 回上一题，检查草稿还在
+  clickText('← 上一题');
+  if (!root.innerText.includes('第 1 / 2 题')) throw new Error('上一题没生效');
+  if (q('.target-formula')?.value !== 'F_A = F*(l-a)/l') throw new Error('公式草稿丢了');
+  if (q('.target-value')?.value !== '7.5 kN') throw new Error('数值草稿丢了');
+  if (qa('.target-palette select')[1]?.value !== 'A') throw new Error('位置选择丢了');
+
+  // 再跳回第 2 题，检查普通题草稿
+  clickText('下一题 →');
+  if (q('.answer-input')?.value !== 'N/A') throw new Error('普通题草稿丢了');
+
+  // 最后一题：完成本轮 → 回到上一题
+  clickText('完成本轮');
+  if (!root.innerText.includes('这一轮做完了')) throw new Error('没进入完成面板');
+  clickText('回到上一题');
+  if (!root.innerText.includes('第 2 / 2 题')) throw new Error('完成面板回不去');
+  if (q('.answer-input')?.value !== 'N/A') throw new Error('完成后回退草稿丢了');
+
+  document.title = 'PASS nav-draft';
+} catch (error) {
+  fail(error.message);
+}
+</script>
+</body>
+</html>

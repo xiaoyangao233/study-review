@@ -17,6 +17,7 @@ import {
 } from '../core/target.js';
 import { TOOL_GROUPS, TOOLS, deriveSymbol } from '../core/tools.js';
 import { calculationQuantities, summarizeCalculation } from '../core/calculation.js';
+import { questionCategory, questionTypeLabel } from '../core/question.js';
 import { parse } from '../core/parser.js';
 import { symbolsOf } from '../core/ast.js';
 import { tex } from '../core/latex.js';
@@ -27,10 +28,14 @@ import { SAMPLE_QUESTIONS } from '../sample.js';
 const session = {
   subject: '',
   chapter: '',
+  typeFilter: '',
   wrongOnly: false,
   signature: '',
   queue: [],
   index: 0,
+  // 每道题的作答草稿，按题目 id 存；跳题/回来不会丢
+  answers: {},
+  loadedQuestionId: '',
   input: '',
   picked: -1,
   multiAnswers: [],
@@ -71,33 +76,102 @@ function basePool(state) {
   return state.questions.filter(
     (question) =>
       (!session.subject || question.subject === session.subject) &&
-      (!session.chapter || question.chapter === session.chapter),
+      (!session.chapter || question.chapter === session.chapter) &&
+      (!session.typeFilter || questionCategory(question) === session.typeFilter),
   );
 }
 
+function blankAnswerState() {
+  return {
+    input: '',
+    picked: -1,
+    multiAnswers: [],
+    calcSteps: [],
+    stepMode: '',
+    calcFinished: false,
+    calcRecorded: false,
+    targetTool: '',
+    targetLocation: '',
+    targetFormula: '',
+    targetValue: '',
+    systemRows: [],
+    systemDraftType: '',
+    systemDraftLocation: '',
+    systemDraftFormula: '',
+    systemUnknownRows: [],
+    systemUnknownDraft: { tool: '', location: '' },
+    systemValues: {},
+    result: null,
+    revealed: false,
+  };
+}
+
+function captureAnswerState() {
+  return {
+    input: session.input,
+    picked: session.picked,
+    multiAnswers: session.multiAnswers,
+    calcSteps: session.calcSteps,
+    stepMode: session.stepMode,
+    calcFinished: session.calcFinished,
+    calcRecorded: session.calcRecorded,
+    targetTool: session.targetTool,
+    targetLocation: session.targetLocation,
+    targetFormula: session.targetFormula,
+    targetValue: session.targetValue,
+    systemRows: session.systemRows,
+    systemDraftType: session.systemDraftType,
+    systemDraftLocation: session.systemDraftLocation,
+    systemDraftFormula: session.systemDraftFormula,
+    systemUnknownRows: session.systemUnknownRows,
+    systemUnknownDraft: session.systemUnknownDraft,
+    systemValues: session.systemValues,
+    result: session.result,
+    revealed: session.revealed,
+  };
+}
+
+function applyAnswerState(answer) {
+  const state = answer ?? blankAnswerState();
+  session.input = state.input ?? '';
+  session.picked = state.picked ?? -1;
+  session.multiAnswers = state.multiAnswers ?? [];
+  session.calcSteps = state.calcSteps ?? [];
+  session.stepMode = state.stepMode ?? '';
+  session.calcFinished = Boolean(state.calcFinished);
+  session.calcRecorded = Boolean(state.calcRecorded);
+  session.targetTool = state.targetTool ?? '';
+  session.targetLocation = state.targetLocation ?? '';
+  session.targetFormula = state.targetFormula ?? '';
+  session.targetValue = state.targetValue ?? '';
+  session.systemRows = state.systemRows ?? [];
+  session.systemDraftType = state.systemDraftType ?? '';
+  session.systemDraftLocation = state.systemDraftLocation ?? '';
+  session.systemDraftFormula = state.systemDraftFormula ?? '';
+  session.systemUnknownRows = state.systemUnknownRows ?? [];
+  session.systemUnknownDraft = state.systemUnknownDraft ?? { tool: '', location: '' };
+  session.systemValues = state.systemValues ?? {};
+  session.result = state.result ?? null;
+  session.revealed = Boolean(state.revealed);
+}
+
 function resetQuestionState() {
-  session.input = '';
-  session.picked = -1;
-  session.multiAnswers = [];
-  session.calcSteps = [];
-  session.stepMode = '';
-  session.calcFinished = false;
-  session.calcRecorded = false;
-  session.targetFormula = '';
-  session.targetValue = '';
-  session.targetLocation = '';
-  session.systemRows = [];
-  session.systemDraftFormula = '';
-  session.systemDraftType = '';
-  session.systemDraftLocation = '';
-  session.systemUnknownRows = [];
-  session.systemUnknownDraft = { tool: '', location: '' };
-  session.systemValues = {};
-  session.result = null;
-  session.revealed = false;
+  applyAnswerState(blankAnswerState());
+}
+
+function saveAnswerState(questionId) {
+  if (questionId) session.answers[questionId] = captureAnswerState();
+}
+
+function loadAnswerState(questionId) {
+  applyAnswerState(session.answers[questionId] ?? blankAnswerState());
+  session.loadedQuestionId = questionId;
 }
 
 function rebuildQueue(state) {
+  const currentId = session.loadedQuestionId || session.queue[session.index];
+  if (currentId) saveAnswerState(currentId);
+
   let pool = basePool(state);
   if (session.wrongOnly) {
     const wrongIds = wrongIdSet(state);
@@ -108,6 +182,7 @@ function rebuildQueue(state) {
   session.finished = false;
   session.answered = 0;
   session.correct = 0;
+  session.loadedQuestionId = '';
   resetQuestionState();
 }
 
@@ -116,6 +191,7 @@ function ensureSession(state) {
   const signature = [
     session.subject,
     session.chapter,
+    session.typeFilter,
     state.questions.length,
     basePool(state)
       .map((question) => question.id)
@@ -174,11 +250,31 @@ function submit(ctx) {
 }
 
 function next(ctx) {
+  if (session.finished) return;
   const question = currentQuestion(ctx.state);
-  if (!isCalculation(question) && !session.revealed) return;
+  if (question) saveAnswerState(question.id);
+
+  if (session.index >= session.queue.length - 1) {
+    session.finished = true;
+    ctx.render();
+    return;
+  }
   session.index += 1;
-  resetQuestionState();
-  if (session.index >= session.queue.length) session.finished = true;
+  ctx.render();
+}
+
+function previous(ctx) {
+  if (session.finished) {
+    session.finished = false;
+    session.index = Math.max(0, session.queue.length - 1);
+    ctx.render();
+    return;
+  }
+  if (session.index <= 0) return;
+
+  const question = currentQuestion(ctx.state);
+  if (question) saveAnswerState(question.id);
+  session.index -= 1;
   ctx.render();
 }
 
@@ -189,11 +285,17 @@ function reveal(ctx) {
 }
 
 function retryCurrent(ctx) {
+  const question = currentQuestion(ctx.state);
+  if (question) delete session.answers[question.id];
   resetQuestionState();
+  session.loadedQuestionId = '';
   ctx.render();
 }
 
 function shuffle(ctx) {
+  const question = currentQuestion(ctx.state);
+  if (question) saveAnswerState(question.id);
+
   for (let i = session.queue.length - 1; i > 0; i -= 1) {
     const j = Math.floor(Math.random() * (i + 1));
     [session.queue[i], session.queue[j]] = [session.queue[j], session.queue[i]];
@@ -202,6 +304,7 @@ function shuffle(ctx) {
   session.finished = false;
   session.answered = 0;
   session.correct = 0;
+  session.loadedQuestionId = '';
   resetQuestionState();
   ctx.render();
 }
@@ -252,7 +355,11 @@ export function renderPractice(root, ctx) {
     return;
   }
 
+  const question = currentQuestion(state);
+  if (question && session.loadedQuestionId !== question.id) loadAnswerState(question.id);
+
   root.append(progressBar());
+  root.append(questionNav(ctx));
   root.append(questionCard(ctx));
   if (session.revealed) root.append(resultCard(ctx));
 }
@@ -301,6 +408,28 @@ function filterBar(ctx) {
     ),
   );
 
+  const typeOptions = [
+    ['', '全部题型'],
+    ['calc', '计算题'],
+    ['formula', '公式题'],
+    ['numeric', '数值题'],
+    ['choice', '选择题'],
+    ['multi', '分步题'],
+  ];
+  const typeSelect = h(
+    'select',
+    {
+      class: 'select',
+      onChange: (event) => {
+        session.typeFilter = event.target.value;
+        ctx.render();
+      },
+    },
+    ...typeOptions.map(([value, label]) =>
+      h('option', { value, selected: value === session.typeFilter }, label),
+    ),
+  );
+
   const wrongOnly = h(
     'label',
     { class: 'check' },
@@ -318,7 +447,7 @@ function filterBar(ctx) {
   return h(
     'section',
     { class: 'panel toolbar' },
-    h('div', { class: 'toolbar-group' }, subjectSelect, chapterSelect, wrongOnly),
+    h('div', { class: 'toolbar-group' }, subjectSelect, chapterSelect, typeSelect, wrongOnly),
     h(
       'div',
       { class: 'toolbar-group' },
@@ -347,11 +476,45 @@ function progressBar() {
   );
 }
 
+// 不交卷也能翻题：切走前把当前作答存进 session.answers，回来再恢复。
+function questionNav(ctx) {
+  const atStart = session.index <= 0;
+  const atEnd = session.index >= session.queue.length - 1;
+  return h(
+    'div',
+    { class: 'question-nav' },
+    h(
+      'button',
+      {
+        class: 'btn btn-ghost',
+        disabled: atStart,
+        title: '不交卷也可以回上一题，作答会保留',
+        onClick: () => previous(ctx),
+      },
+      '← 上一题',
+    ),
+    h(
+      'button',
+      {
+        class: 'btn btn-ghost',
+        title: '不交卷也可以跳题，作答会保留',
+        onClick: () => next(ctx),
+      },
+      atEnd ? '完成本轮' : '下一题 →',
+    ),
+  );
+}
+
 function questionCard(ctx) {
   const question = currentQuestion(ctx.state);
   const card = h('section', { class: 'card question' });
 
-  const chips = h('div', { class: 'chips' }, h('span', { class: 'chip' }, question.subject));
+  const chips = h(
+    'div',
+    { class: 'chips' },
+    h('span', { class: 'chip' }, question.subject),
+    h('span', { class: 'chip chip-type' }, questionTypeLabel(question)),
+  );
   if (question.chapter) chips.append(h('span', { class: 'chip' }, question.chapter));
   if (question.kp) chips.append(h('span', { class: 'chip chip-accent' }, question.kp));
   card.append(chips);
@@ -678,7 +841,6 @@ function actionBar(ctx) {
     return bar;
   }
 
-  bar.append(h('button', { class: 'btn btn-primary', onClick: () => next(ctx) }, '下一题'));
   bar.append(h('button', { class: 'btn btn-ghost', onClick: () => retryCurrent(ctx) }, '重做本题'));
   return bar;
 }
@@ -1460,7 +1622,6 @@ function calculationArea(ctx, question) {
       h(
         'div',
         { class: 'calc-footer' },
-        h('button', { class: 'btn btn-primary', onClick: () => next(ctx) }, '下一题'),
         h('button', { class: 'btn btn-ghost', onClick: () => retryCurrent(ctx) }, '重做本题'),
       ),
     );
@@ -1765,10 +1926,18 @@ function finishPanel(ctx) {
       { class: 'actions' },
       h(
         'button',
+        { class: 'btn btn-ghost', onClick: () => previous(ctx) },
+        '回到上一题',
+      ),
+      h(
+        'button',
         {
           class: 'btn btn-primary',
           onClick: () => {
             rebuildQueue(ctx.state);
+            session.answers = {};
+            session.loadedQuestionId = '';
+            resetQuestionState();
             ctx.render();
           },
         },

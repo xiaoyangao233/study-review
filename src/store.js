@@ -70,6 +70,22 @@ export function sanitizeQuestion(raw) {
   question.equations = sanitizeEquations(raw.equations, question.unknowns);
   question.unknownSymbols = question.unknowns.map((item) => item.symbol);
 
+  // 老题目可能丢了 locations（尤其从旧版导出的 system 题）。
+  // 能从 targets / points / equations 里补回来就补，至少让「位置」有 A、B 可选。
+  if (!question.locations.length) {
+    const seen = new Set();
+    const pointNames = new Map(question.points.map((point) => [point.id, point.name]));
+    const addLocation = (id) => {
+      const key = String(id ?? '').trim();
+      if (!key || key === 'none' || seen.has(key)) return;
+      seen.add(key);
+      question.locations.push({ id: key, name: pointNames.get(key) || key });
+    };
+    for (const target of question.targets) addLocation(target.location);
+    for (const point of question.points) addLocation(point.id);
+    for (const equation of question.equations) addLocation(equation.location);
+  }
+
   if (type === 'choice') {
     question.choices = (Array.isArray(raw.choices) ? raw.choices : [])
       .map((choice) => String(choice ?? '').trim())

@@ -292,11 +292,13 @@ node server.js    # 或 run.bat
   - 方程组步：和公式步同一个工具栏，选「工具 + 位置」自动生成未知量（支反力 + B → F_B）；新行默认空，空行结束。
   - 计分按量去重：同一量取最高分，方程分只算一次；整题用过方程组步才把方程分计入满分（公式路径 20/20、方程组路径 40/40、混着走 40/40）。
   - 核心：`core/calculation.js`（量池 + 分步计分）、`ui/practice.js` 的 `calculationArea`；浏览器冒烟 `test/calc-smoke.html`。
-  - 规则见 [docs/calculation.md](docs/calculation.md)；`npm test` 78 通过，`npm run audit` 42/42。
+  - 规则见 [docs/calculation.md](docs/calculation.md)；`npm test` 79 通过，`npm run audit` 42/42。
 - **v3.1 按试玩反馈修正**：
   - **提交步骤不立刻给分**：步骤只记录输入，点「完成本题」后才统一判分、显示总分和每步结果（模拟真实做题）。
   - 步骤可以**单独删除**；删掉后计分和可用符号自动重算。
   - **方程组步始终显示**，不再要求题目录了 `equations`——和平时做题一样，你不知道会不会用上；没录标准方程时只判量、不产生方程分。
   - 方程组步的未知量选择完全照搬公式步工具栏（工具 + 位置），不再是单独的量下拉。
   - 按钮文案「交卷这一步」→「提交这一步」。
+  - 老题如果缺 `locations`，`sanitizeQuestion` 会从 `targets` / `points` / `equations` 补回来（至少 A、B 能选）。
+  - 题目如果连 `targets` 都没有（旧版导入的 system 题），公式步会显示「缺少公式数据（targets）」并提示重新导入；这是数据缺字段，不是 UI 逻辑。
 - 下一步：试玩分步计算题（重点看「完成本题」后的统一判分）；选型（文本答案）仍暂缓。

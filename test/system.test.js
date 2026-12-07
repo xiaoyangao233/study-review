@@ -122,6 +122,14 @@ test('system: 方程用了没声明的量，判错', () => {
   assert.match(result.equations[0].reason, /F_B 没有声明/);
 });
 
+test('store: 缺 locations 时能从 targets 补回来', () => {
+  const cleaned = sanitizeQuestion({ ...question, locations: [] });
+  assert.deepEqual(
+    cleaned.locations.map((item) => item.id),
+    ['A', 'B'],
+  );
+});
+
 test('store: 方程组题能通过 sanitize', () => {
   const cleaned = sanitizeQuestion({ ...question, prompt: '测试', subject: '理论力学' });
   assert.ok(cleaned);

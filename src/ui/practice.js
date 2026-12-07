@@ -1503,7 +1503,7 @@ function calculationArea(ctx, question) {
               },
               '公式',
             )
-          : h('span', { class: 'muted' }, '本题没有公式数据'),
+          : h('span', { class: 'muted' }, '缺少公式数据（targets）'),
         systemReady
           ? h(
               'button',
@@ -1519,6 +1519,15 @@ function calculationArea(ctx, question) {
           : h('span', { class: 'muted' }, '本题没有方程组数据'),
       ),
     );
+    if (!formulaAvailable) {
+      wrap.append(
+        h(
+          'p',
+          { class: 'answer-tip is-bad' },
+          '这道题没有 targets（公式数据），可能是旧版导入的题；重新导入原 JSON 就能恢复公式步。',
+        ),
+      );
+    }
   } else if (session.stepMode === 'formula') {
     wrap.append(formulaComposer(ctx, question));
   } else {

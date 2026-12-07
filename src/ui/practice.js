@@ -37,6 +37,7 @@ const session = {
   // 计算题：已提交的步骤 + 当前这一步的方式（'' / formula / system）
   calcSteps: [],
   stepMode: '',
+  calcFinished: false,
   calcRecorded: false,
   // 公式步草稿
   targetTool: '',
@@ -49,6 +50,7 @@ const session = {
   systemDraftLocation: '',
   systemDraftFormula: '',
   systemUnknownRows: [],
+  systemUnknownDraft: { tool: '', location: '' },
   systemValues: {},
   result: null,
   revealed: false,
@@ -79,6 +81,7 @@ function resetQuestionState() {
   session.multiAnswers = [];
   session.calcSteps = [];
   session.stepMode = '';
+  session.calcFinished = false;
   session.calcRecorded = false;
   session.targetFormula = '';
   session.targetValue = '';
@@ -88,6 +91,7 @@ function resetQuestionState() {
   session.systemDraftType = '';
   session.systemDraftLocation = '';
   session.systemUnknownRows = [];
+  session.systemUnknownDraft = { tool: '', location: '' };
   session.systemValues = {};
   session.result = null;
   session.revealed = false;
@@ -689,13 +693,6 @@ function isCalculation(question) {
   );
 }
 
-function systemAvailable(question) {
-  return (
-    (question.equations?.length ?? 0) > 0 &&
-    calculationQuantities(question).some((item) => Number.isFinite(item.standardValue))
-  );
-}
-
 // 前面步骤里学生填过的值（含错的），喂给后面的公式步做链式诊断
 function calcEnv(question) {
   const env = givenEnv(question);
@@ -759,7 +756,7 @@ function stepDetail(step) {
   return numericEquivalent ? '公式用了等价写法，按数值判对。' : DIAGNOSIS_TEXT.correct;
 }
 
-function calculationStepCard(question, step, index) {
+function calculationStepCard(question, step, index, { revealed = false, onDelete = null } = {}) {
   const card = h('div', { class: 'calc-step' });
   card.append(
     h(
@@ -767,7 +764,15 @@ function calculationStepCard(question, step, index) {
       { class: 'calc-step-head' },
       h('span', { class: 'calc-step-no' }, `第 ${index + 1} 步`),
       h('span', { class: 'chip' }, step.mode === 'formula' ? '公式' : '方程组'),
-      h('span', { class: 'calc-step-points' }, `+${step.points} 分`),
+      revealed
+        ? h('span', { class: 'calc-step-points' }, `+${step.points} 分`)
+        : onDelete
+          ? h(
+              'button',
+              { class: 'btn btn-ghost btn-danger calc-step-delete', onClick: onDelete },
+              '删除',
+            )
+          : null,
     ),
   );
 
@@ -784,7 +789,13 @@ function calculationStepCard(question, step, index) {
     );
   }
 
-  card.append(h('div', { class: 'calc-step-detail' }, stepDetail(step)));
+  card.append(
+    h(
+      'div',
+      { class: 'calc-step-detail' },
+      revealed ? stepDetail(step) : '已提交，结束后统一判分。',
+    ),
+  );
   return card;
 }
 
@@ -817,6 +828,32 @@ function mathEquationNode(text) {
 
 // ---- 公式步 ---------------------------------------------------------------
 
+function toolSelectNode(current, onChange, placeholder = '') {
+  const options = [];
+  if (placeholder) options.push(h('option', { value: '', selected: !current }, placeholder));
+  for (const group of TOOL_GROUPS) {
+    options.push(
+      h(
+        'optgroup',
+        { label: group.name },
+        ...group.tools.map((tool) =>
+          h('option', { value: tool.id, selected: tool.id === current }, tool.name),
+        ),
+      ),
+    );
+  }
+  return h('select', { class: 'select', onChange: (event) => onChange(event.target.value) }, ...options);
+}
+
+function locationSelectNode(question, current, onChange, placeholder = '') {
+  const options = [];
+  if (placeholder) options.push(h('option', { value: '', selected: !current }, placeholder));
+  for (const loc of question.locations) {
+    options.push(h('option', { value: loc.id, selected: loc.id === current }, loc.name));
+  }
+  return h('select', { class: 'select', onChange: (event) => onChange(event.target.value) }, ...options);
+}
+
 function formulaComposer(ctx, question) {
   if (!session.targetLocation) session.targetLocation = question.locations[0]?.id ?? '';
   if (!session.targetTool) session.targetTool = TOOL_GROUPS[0]?.tools?.[0]?.id ?? 'axialForce';
@@ -827,39 +864,14 @@ function formulaComposer(ctx, question) {
   const activeSymbol = activeTarget?.symbol ?? deriveSymbol(session.targetTool, session.targetLocation);
   const wrap = h('div', { class: 'target-area' });
 
-  const toolSelect = h(
-    'select',
-    {
-      class: 'select',
-      onChange: (event) => {
-        session.targetTool = event.target.value;
-        ctx.render();
-      },
-    },
-    ...TOOL_GROUPS.map((group) =>
-      h(
-        'optgroup',
-        { label: group.name },
-        ...group.tools.map((tool) =>
-          h('option', { value: tool.id, selected: tool.id === session.targetTool }, tool.name),
-        ),
-      ),
-    ),
-  );
-
-  const locationSelect = h(
-    'select',
-    {
-      class: 'select',
-      onChange: (event) => {
-        session.targetLocation = event.target.value;
-        ctx.render();
-      },
-    },
-    ...question.locations.map((loc) =>
-      h('option', { value: loc.id, selected: loc.id === session.targetLocation }, loc.name),
-    ),
-  );
+  const toolSelect = toolSelectNode(session.targetTool, (value) => {
+    session.targetTool = value;
+    ctx.render();
+  });
+  const locationSelect = locationSelectNode(question, session.targetLocation, (value) => {
+    session.targetLocation = value;
+    ctx.render();
+  });
 
   wrap.append(
     h(
@@ -1064,14 +1076,15 @@ function addSystemEquation(ctx, question) {
   }
 
   const givenSymbols = new Set(question.given.map((item) => item.symbol));
+  const declaredSymbols = session.systemUnknownRows.map((row) => row.symbol);
   const foreign = symbols.filter(
-    (symbol) => !givenSymbols.has(symbol) && !session.systemUnknownRows.includes(symbol),
+    (symbol) => !givenSymbols.has(symbol) && !declaredSymbols.includes(symbol),
   );
   if (foreign.length) {
     toast(`${foreign.join('、')} 没有声明为未知量，先去上面选上`, 'warn');
     return;
   }
-  if (!symbols.some((symbol) => session.systemUnknownRows.includes(symbol))) {
+  if (!symbols.some((symbol) => declaredSymbols.includes(symbol))) {
     toast('方程里没有你声明的未知量', 'warn');
     return;
   }
@@ -1101,21 +1114,50 @@ function systemComposer(ctx, question) {
 
   const candidates = calculationQuantities(question).filter((item) => Number.isFinite(item.standardValue));
   const selected = session.systemUnknownRows;
+  const selectedSymbols = selected.map((row) => row.symbol);
+  const draft = session.systemUnknownDraft;
   const wrap = h('div', { class: 'system-area' });
 
   wrap.append(
-    h('div', { class: 'mode-note' }, '方程组：选未知量 → 写方程 → 填值 → 交卷这一步。'),
+    h('div', { class: 'mode-note' }, '方程组：选未知量 → 写方程 → 填值 → 提交这一步。'),
   );
 
-  const unknownBox = h('div', { class: 'system-unknowns' }, h('div', { class: 'field-label' }, '要求出哪些量'));
-  selected.forEach((symbol, index) => {
+  const resolveDraft = () => {
+    if (!draft.tool || !draft.location) {
+      ctx.render();
+      return;
+    }
+    const target = question.targets.find((item) => item.id === `${draft.tool}:${draft.location}`);
+    const symbol = target?.symbol ?? deriveSymbol(draft.tool, draft.location);
     const item = candidates.find((entry) => entry.symbol === symbol);
+    if (!item) {
+      toast('本题没有这个「工具 + 位置」对应的量', 'warn');
+      ctx.render();
+      return;
+    }
+    if (selected.some((entry) => entry.symbol === symbol)) {
+      toast('这个量已经选过了', 'warn');
+      ctx.render();
+      return;
+    }
+    session.systemUnknownRows.push({ tool: draft.tool, location: draft.location, symbol });
+    session.systemUnknownDraft = { tool: '', location: '' };
+    ctx.render();
+  };
+
+  const unknownBox = h(
+    'div',
+    { class: 'system-unknowns' },
+    h('div', { class: 'field-label' }, '要求出哪些量'),
+  );
+  selected.forEach((row, index) => {
+    const item = candidates.find((entry) => entry.symbol === row.symbol);
     unknownBox.append(
       h(
         'div',
         { class: 'system-unknown-row' },
-        h('span', { class: 'system-symbol' }, mathNode(symbol)),
-        h('span', { class: 'muted' }, item ? quantityLabel(question, item) : symbol),
+        h('span', { class: 'system-symbol' }, mathNode(row.symbol)),
+        h('span', { class: 'muted' }, item ? quantityLabel(question, item) : row.symbol),
         h(
           'button',
           {
@@ -1130,26 +1172,30 @@ function systemComposer(ctx, question) {
       ),
     );
   });
-
-  const remaining = candidates.filter((item) => !selected.includes(item.symbol));
-  if (remaining.length) {
-    unknownBox.append(
-      h(
-        'select',
-        {
-          class: 'select system-unknown-add',
-          onChange: (event) => {
-            const symbol = event.target.value;
-            if (!symbol) return;
-            session.systemUnknownRows.push(symbol);
-            ctx.render();
-          },
+  unknownBox.append(
+    h(
+      'div',
+      { class: 'system-unknown-row system-unknown-draft' },
+      toolSelectNode(
+        draft.tool,
+        (value) => {
+          session.systemUnknownDraft.tool = value;
+          resolveDraft();
         },
-        h('option', { value: '' }, '选择要求的未知量（留空结束）'),
-        ...remaining.map((item) => h('option', { value: item.symbol }, quantityLabel(question, item))),
+        '工具',
       ),
-    );
-  }
+      locationSelectNode(
+        question,
+        draft.location,
+        (value) => {
+          session.systemUnknownDraft.location = value;
+          resolveDraft();
+        },
+        '位置',
+      ),
+      h('span', { class: 'muted' }, selected.length ? '再选一个（留空结束）' : '选工具 + 位置来声明未知量'),
+    ),
+  );
   wrap.append(unknownBox);
 
   const typeSelect = h(
@@ -1203,11 +1249,11 @@ function systemComposer(ctx, question) {
     const givenSet = new Set(question.given.map((item) => item.symbol));
     const parts = symbols.map((symbol) => {
       if (givenSet.has(symbol)) return `${symbol}（已知）`;
-      if (selected.includes(symbol)) return `${symbol}（未知）`;
+      if (selectedSymbols.includes(symbol)) return `${symbol}（未知）`;
       return `${symbol}（没声明）`;
     });
     symbolHint.append(`识别到：${parts.join('、')}`);
-    if (symbols.some((symbol) => !givenSet.has(symbol) && !selected.includes(symbol))) {
+    if (symbols.some((symbol) => !givenSet.has(symbol) && !selectedSymbols.includes(symbol))) {
       symbolHint.classList.add('is-bad');
     }
   };
@@ -1282,7 +1328,8 @@ function systemComposer(ctx, question) {
   }
 
   const values = h('div', { class: 'system-values' }, h('div', { class: 'field-label' }, '解出未知量'));
-  for (const symbol of selected) {
+  for (const row of selected) {
+    const symbol = row.symbol;
     const item = candidates.find((entry) => entry.symbol === symbol);
     values.append(
       h(
@@ -1316,7 +1363,7 @@ function systemComposer(ctx, question) {
           disabled: !selected.length || !session.systemRows.length,
           onClick: () => submitSystemStep(ctx, question),
         },
-        '交卷这一步',
+        '提交这一步',
       ),
       h(
         'button',
@@ -1336,7 +1383,7 @@ function systemComposer(ctx, question) {
 }
 
 function submitSystemStep(ctx, question) {
-  const declared = session.systemUnknownRows.slice();
+  const declared = session.systemUnknownRows.map((row) => row.symbol);
   if (!declared.length) {
     toast('先选要求哪些未知量', 'warn');
     return;
@@ -1380,6 +1427,7 @@ function submitSystemStep(ctx, question) {
   session.systemRows = [];
   session.systemValues = {};
   session.systemUnknownRows = [];
+  session.systemUnknownDraft = { tool: '', location: '' };
   session.systemDraftFormula = '';
   session.stepMode = '';
   ctx.render();
@@ -1390,17 +1438,54 @@ function submitSystemStep(ctx, question) {
 function calculationArea(ctx, question) {
   const wrap = h('div', { class: 'calculation-area' });
 
+  if (session.calcFinished) {
+    const summary = summarizeCalculation(question, session.calcSteps);
+    wrap.append(
+      h(
+        'div',
+        { class: 'calc-result-head' },
+        badge(summary.verdict),
+        h('p', { class: 'result-reason' }, `得 ${summary.earned} / ${summary.total} 分。`),
+      ),
+      h('p', { class: 'answer-tip' }, '同一个量只计一次分；方程分只算一次。'),
+    );
+    if (session.calcSteps.length) {
+      const list = h('div', { class: 'calc-steps' });
+      session.calcSteps.forEach((step, index) => {
+        list.append(calculationStepCard(question, step, index, { revealed: true }));
+      });
+      wrap.append(list);
+    }
+    wrap.append(
+      h(
+        'div',
+        { class: 'calc-footer' },
+        h('button', { class: 'btn btn-primary', onClick: () => next(ctx) }, '下一题'),
+        h('button', { class: 'btn btn-ghost', onClick: () => retryCurrent(ctx) }, '重做本题'),
+      ),
+    );
+    return wrap;
+  }
+
   if (session.calcSteps.length) {
     wrap.append(h('h3', { class: 'panel-title' }, '已提交的步骤'));
     const list = h('div', { class: 'calc-steps' });
     session.calcSteps.forEach((step, index) => {
-      list.append(calculationStepCard(question, step, index));
+      list.append(
+        calculationStepCard(question, step, index, {
+          onDelete: () => {
+            session.calcSteps.splice(index, 1);
+            ctx.render();
+          },
+        }),
+      );
     });
     wrap.append(list);
   }
 
+  const formulaAvailable = (question.targets?.length ?? 0) > 0;
+  const systemReady = calculationQuantities(question).length > 0;
   if (!session.stepMode) {
-    const formulaAvailable = (question.targets?.length ?? 0) > 0;
     wrap.append(
       h(
         'div',
@@ -1419,7 +1504,7 @@ function calculationArea(ctx, question) {
               '公式',
             )
           : h('span', { class: 'muted' }, '本题没有公式数据'),
-        systemAvailable(question)
+        systemReady
           ? h(
               'button',
               {
@@ -1440,12 +1525,11 @@ function calculationArea(ctx, question) {
     wrap.append(systemComposer(ctx, question));
   }
 
-  const summary = summarizeCalculation(question, session.calcSteps);
   wrap.append(
     h(
       'div',
       { class: 'calc-footer' },
-      h('span', { class: 'calc-score' }, `已得 ${summary.earned} / ${summary.total} 分`),
+      h('span', { class: 'calc-score' }, `已提交 ${session.calcSteps.length} 步`),
       h(
         'button',
         { class: 'btn btn-primary', onClick: () => finishCalculation(ctx, question) },
@@ -1463,8 +1547,8 @@ function finishCalculation(ctx, question) {
     toast('还没有提交任何步骤', 'warn');
     return;
   }
-  const summary = summarizeCalculation(question, session.calcSteps);
-  if (!session.calcRecorded) {
+  if (!session.calcFinished) {
+    const summary = summarizeCalculation(question, session.calcSteps);
     addRecord(ctx.state, {
       questionId: question.id,
       verdict: summary.verdict,
@@ -1472,9 +1556,10 @@ function finishCalculation(ctx, question) {
       at: Date.now(),
     });
     session.calcRecorded = true;
+    session.calcFinished = true;
     ctx.save();
   }
-  next(ctx);
+  ctx.render();
 }
 
 // ---- 结果面板 -------------------------------------------------------------

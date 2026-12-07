@@ -8,6 +8,7 @@ import {
   calculationEquationTotal,
   summarizeCalculation,
 } from '../src/core/calculation.js';
+import { judgeSystem } from '../src/core/target.js';
 import { sanitizeQuestion } from '../src/store.js';
 
 const load = (file) =>
@@ -79,6 +80,21 @@ test('calculation: 方程组步用过一次，方程分只算一次', () => {
   ]);
   assert.equal(summary.equationEarned, 20);
   assert.equal(summary.earned, 40);
+});
+
+test('calculation: 只有 targets 的题也能走方程组步（只判量，没有方程分）', () => {
+  const items = calculationQuantities(target);
+  const pool = items.map((item) => ({
+    symbol: item.symbol,
+    label: item.label,
+    unit: item.systemUnit || item.formulaUnit,
+    points: item.systemPoints || item.total,
+    valueSI: item.standardValue,
+  }));
+  const result = judgeSystem(target, [{ formula: 'F_N1 = q*l/2' }], { F_N1: '300 kN' }, ['F_N1'], pool);
+  assert.equal(result.score, 10);
+  assert.equal(result.equationScore, 0);
+  assert.equal(result.values.find((item) => item.symbol === 'F_N1').ok, true);
 });
 
 test('calculation: 只有 targets 的题满分是量分总和', () => {

@@ -97,7 +97,7 @@ img { max-width: 100%; border-radius: 12px; border: 1px solid var(--line); }
 <li>黑窗口别关，关掉就等于停止服务；中文显示成乱码不影响使用，地址是纯 ASCII 的。</li>
 </ul>
 <p>跑测试：</p>
-<pre><code>npm test                →  77 个测试，覆盖词法 / 语法 / 化简 / LaTeX / 判题 / 单位 / 计算题计分 / 示例题
+<pre><code>npm test                →  78 个测试，覆盖词法 / 语法 / 化简 / LaTeX / 判题 / 单位 / 计算题计分 / 示例题
 </code></pre>
 <p>浏览器端还有两个自测页：<a href="http://127.0.0.1:8123/test/browser-smoke.html">http://127.0.0.1:8123/test/browser-smoke.html</a>（基础流程，20 项检查）和 <a href="http://127.0.0.1:8123/test/calc-smoke.html">http://127.0.0.1:8123/test/calc-smoke.html</a>（计算题：方程组步 + 公式步，标题会变成 PASS / FAIL）。</p>
 <blockquote>
@@ -172,7 +172,7 @@ img { max-width: 100%; border-radius: 12px; border: 1px solid var(--line); }
 </tr>
 <tr>
 <td><strong>计算题</strong></td>
-<td>有 <code>targets</code> 的题；<strong>每一步自由选公式或方程组</strong>。公式步选工具+位置、写完整等式和数值；方程组步逐行选未知量、写任意方程、填值。步骤会累积，后面的步骤能用前面的结果</td>
+<td>有 <code>targets</code> 的题；<strong>每一步自由选公式或方程组</strong>，提交步骤不立刻给分，点「完成本题」后统一判分。公式步选工具+位置、写完整等式和数值；方程组步用同一套工具栏选未知量、写任意方程、填值。步骤可单独删除</td>
 </tr>
 <tr>
 <td><strong>方程组判分</strong></td>

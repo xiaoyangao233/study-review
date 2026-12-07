@@ -66,15 +66,19 @@ try {
 
   renderPractice(root, ctx);
   if (!root.innerText.includes('这一步用')) throw new Error('初始没有方式选择');
-  if (!root.innerText.includes('已得 0 / 20 分')) throw new Error('初始分数不是 0/20：' + root.innerText);
+  if (!root.innerText.includes('已提交 0 步')) throw new Error('初始步骤数不对：' + root.innerText);
+  if (root.innerText.includes('已得')) throw new Error('没提交就显示分数了');
   log.push('init-ok');
 
-  // ---- 方程组步：声明 F_A、F_B，列对 A 点取矩 + 竖向，填值 ----
+  // ---- 方程组步：用工具+位置声明 F_A、F_B，列对 A 点取矩 + 竖向，填值 ----
   clickText('方程组');
-  if (!q('.system-unknown-add')) throw new Error('没有未知量选择行');
-  setSelect(q('.system-unknown-add'), 'F_A');
-  setSelect(q('.system-unknown-add'), 'F_B');
-  if (qa('.system-unknown-row').length !== 2) throw new Error('未知量行数不对');
+  const draftSelects = () => qa('.system-unknown-draft select');
+  if (draftSelects().length !== 2) throw new Error('未知量工具栏没出来');
+  setSelect(draftSelects()[0], 'reaction');
+  setSelect(draftSelects()[1], 'A');
+  setSelect(draftSelects()[0], 'reaction');
+  setSelect(draftSelects()[1], 'B');
+  if (qa('.system-unknown-row').length !== 3) throw new Error('未知量行数不对（应为 2 行 + 1 空行）');
 
   let selects = qa('.target-palette select');
   setSelect(selects[0], 'moment');
@@ -94,23 +98,34 @@ try {
   if (valueInputs.length !== 2) throw new Error('未知量数值框不对');
   setInput(valueInputs[0], '7.5 kN');
   setInput(valueInputs[1], '2.5 kN');
-  clickText('交卷这一步');
+  clickText('提交这一步');
 
   if (qa('.calc-step').length !== 1) throw new Error('方程组步没进步骤列表');
-  if (!root.innerText.includes('已得 40 / 40 分')) throw new Error('方程组步没拿满分：' + root.innerText);
+  if (!root.innerText.includes('已提交 1 步')) throw new Error('提交后步骤数不对');
+  if (root.innerText.includes('+40 分')) throw new Error('提交后立刻给了步骤分');
+  log.push('system-step');
+
+  clickText('完成本题');
+  if (!root.innerText.includes('得 40 / 40 分')) throw new Error('方程组路径没拿满分：' + root.innerText);
   log.push('system-40');
 
-  // ---- 重做，走公式步 ----
+  // ---- 重做，走公式步；顺便测删除步骤 ----
   clickText('重做本题');
   if (!root.innerText.includes('这一步用')) throw new Error('重做后没有回到方式选择');
 
   formulaStep('reaction', 'A', 'F_A = F*(l-a)/l', '7.5 kN');
+  if (qa('.calc-step').length !== 1) throw new Error('公式步没进列表');
+  clickText('删除');
+  if (qa('.calc-step').length !== 0) throw new Error('删除步骤没生效');
+
+  formulaStep('reaction', 'A', 'F_A = F*(l-a)/l', '7.5 kN');
   formulaStep('reaction', 'B', 'F_B = F*a/l', '2.5 kN');
   if (qa('.calc-step').length !== 2) throw new Error('公式步数量不对');
-  if (!root.innerText.includes('已得 20 / 20 分')) throw new Error('公式路径没拿满分：' + root.innerText);
+  if (root.innerText.includes('已得')) throw new Error('完成前不应该显示分数');
+  clickText('完成本题');
+  if (!root.innerText.includes('得 20 / 20 分')) throw new Error('公式路径没拿满分：' + root.innerText);
   log.push('formula-20');
 
-  clickText('完成本题');
   document.title = 'PASS ' + log.join(' ');
 } catch (error) {
   fail(error.message);

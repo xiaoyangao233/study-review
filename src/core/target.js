@@ -405,7 +405,7 @@ export function judgeSystem(
   const standard = {};
   for (const item of pool) standard[item.symbol] = item.valueSI;
   const standardEnv = { ...given, ...standard };
-  const requiredCount = pool.length;
+  const requiredCount = declared.length;
 
   // 学生填的值：只有声明了的未知量才计分
   const valueRows = pool.map((item) => {
@@ -534,7 +534,9 @@ export function judgeSystem(
     (sum, item) => sum + (Number(item.points) || 0),
     0,
   );
-  const valueTotal = pool.reduce((sum, item) => sum + (Number(item.points) || 0), 0);
+  const valueTotal = valueRows
+    .filter((item) => item.declared)
+    .reduce((sum, item) => sum + (Number(item.points) || 0), 0);
   const badCount = wrongCount + redundantCount;
   const penaltyUnit = requiredCount ? equationTotal / requiredCount : 0;
   const equationScore = Math.max(0, equationTotal * coverage - badCount * penaltyUnit);
@@ -542,18 +544,13 @@ export function judgeSystem(
   const score = Math.round((equationScore + valueScore) * 10) / 10;
   const total = equationTotal + valueTotal;
 
-  const allValuesOk = valueRows.every((item) => item.ok);
-  const correct =
-    requiredCount > 0 &&
-    declared.length === requiredCount &&
-    allValuesOk &&
-    rank >= requiredCount &&
-    badCount === 0;
+  const allValuesOk = valueRows.filter((item) => item.declared).every((item) => item.ok);
+  const correct = requiredCount > 0 && allValuesOk && rank >= requiredCount && badCount === 0;
 
   const round1 = (value) => Math.round(value * 10) / 10;
   const summary = [`方程覆盖 ${rank}/${requiredCount}（${round1(equationScore)}/${equationTotal} 分）`];
   if (badCount) summary.push(`错误或多余 ${badCount} 条，扣 ${round1(badCount * penaltyUnit)} 分`);
-  summary.push(`未知量 ${valueRows.filter((item) => item.ok).length}/${requiredCount} 正确`);
+  summary.push(`未知量 ${valueRows.filter((item) => item.declared && item.ok).length}/${requiredCount} 正确`);
 
   return {
     verdict: correct ? 'correct' : score > 0 ? 'partial' : 'wrong',

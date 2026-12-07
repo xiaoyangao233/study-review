@@ -363,7 +363,7 @@ test('未知量单位错（7.5 mm）', { verdict: 'partial', score: 30 }, () =>
   runSystem(system, SYS_ROWS, { F_A: '7.5 mm', F_B: '2.5 kN' }),
 );
 
-test('只声明 F_A，用对 B 点取矩也能拿 F_A 的分', { verdict: 'partial', score: 20 }, () =>
+test('只声明 F_A，用对 B 点取矩也能拿 F_A 的分', { verdict: 'correct', score: 30 }, () =>
   runSystem(system, [['moment', 'B', 'F_A*l - F*(l-a) = 0']], { F_A: '7.5 kN' }, ['F_A']),
 );
 probe('方程用了没声明的 F_B', () =>

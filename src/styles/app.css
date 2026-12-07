@@ -1384,6 +1384,21 @@ body {
   color: var(--muted);
 }
 
+.calc-step-delete {
+  margin-left: auto;
+}
+
+.calc-result-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.calc-result-head .result-reason {
+  margin: 0;
+}
+
 .step-mode-choice {
   display: flex;
   flex-wrap: wrap;
@@ -1420,6 +1435,14 @@ body {
   gap: 10px;
   padding: 7px 0;
   border-bottom: 1px dashed var(--line);
+}
+
+.system-unknown-draft {
+  border-bottom: none;
+}
+
+.system-unknown-draft .select {
+  min-width: 110px;
 }
 
 .system-unknown-add {

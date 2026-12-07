@@ -106,8 +106,9 @@ test('system: 写错的方程要扣分', () => {
 test('system: 只声明 F_A，用对 B 点取矩也能拿 F_A 的分', () => {
   const rows = [{ id: 'moment:B', formula: 'F_A*l - F*(l-a) = 0' }];
   const result = judgeSystem(question, rows, { F_A: '7.5 kN' }, ['F_A']);
-  assert.equal(result.verdict, 'partial');
-  assert.equal(result.score, 20);
+  assert.equal(result.verdict, 'correct');
+  assert.equal(result.score, 30);
+  assert.equal(result.total, 30);
   assert.equal(result.values[0].declared, true);
   assert.equal(result.values[1].declared, false);
 });

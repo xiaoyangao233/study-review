@@ -181,6 +181,68 @@ test('store: 同一位置的「总面积」和「单根面积」可以并存', (
   assert.notEqual(total.id, single.id);
 });
 
+test('target: 用已知量写 A_1，按数值等价判对', () => {
+  const result = judgeTargetStep({
+    question,
+    target: bySymbol('A_1'),
+    studentFormula: 'A_1 = q*l/(2*sigma_allow)',
+    studentValue: '1765 mm^2',
+    studentEnv: givenEnv(question),
+  });
+  assert.equal(result.formulaOk, true);
+  assert.equal(result.numericEquivalent, true);
+  assert.equal(result.points, 10);
+});
+
+test('target: 把 sin30° 代成 2，按数值等价判对', () => {
+  const result = judgeTargetStep({
+    question,
+    target: bySymbol('F_N2'),
+    studentFormula: 'F_N2 = 2*F_N1',
+    studentValue: '600 kN',
+    studentEnv: givenEnv(question),
+  });
+  assert.equal(result.formulaOk, true);
+  assert.equal(result.numericEquivalent, true);
+  assert.equal(result.points, 10);
+});
+
+test('target: sin(30°) 能解析并判对', () => {
+  const result = judgeTargetStep({
+    question,
+    target: bySymbol('F_N2'),
+    studentFormula: 'F_N2 = F_N1/sin(30°)',
+    studentValue: '600 kN',
+    studentEnv: givenEnv(question),
+  });
+  assert.equal(result.formulaOk, true);
+  assert.equal(result.points, 10);
+});
+
+test('target: 纯数字不算公式', () => {
+  const result = judgeTargetStep({
+    question,
+    target: bySymbol('A_1'),
+    studentFormula: 'A_1 = 1765',
+    studentValue: '1765 mm^2',
+    studentEnv: givenEnv(question),
+  });
+  assert.equal(result.formulaOk, false);
+  assert.equal(result.points, 0);
+});
+
+test('target: 数值兜底不认「自己等于自己」', () => {
+  const result = judgeTargetStep({
+    question,
+    target: bySymbol('A_1'),
+    studentFormula: 'A_1 = A_1',
+    studentValue: '1765 mm^2',
+    studentEnv: givenEnv(question),
+  });
+  assert.equal(result.formulaOk, false);
+  assert.equal(result.points, 0);
+});
+
 test('store: 目标题能通过 sanitize', () => {
   const cleaned = sanitizeQuestion({ ...question, prompt: '测试题', subject: '理论力学' });
   assert.ok(cleaned);

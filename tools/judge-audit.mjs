@@ -215,10 +215,8 @@ test('等价写法：l*q/2', { verdict: 'correct', score: 40 }, () =>
   runTarget(target, withStep('F_N1', { formula: 'F_N1 = l*q/2' })),
 );
 
-probe(
-  '把 sin30° 直接代成 2，写 2*F_N1（数值对，符号少了 alpha）',
-  () => runTarget(target, withStep('F_N2', { formula: 'F_N2 = 2*F_N1' })),
-  '物理上没错（α=30° 已知），但符号集和标答不一致，当前判错',
+test('数值兜底：把 sin30° 代成 2，写 2*F_N1', { verdict: 'correct', score: 40 }, () =>
+  runTarget(target, withStep('F_N2', { formula: 'F_N2 = 2*F_N1' })),
 );
 
 test('数值换 SI 单位', { verdict: 'correct', score: 40 }, () =>
@@ -239,21 +237,26 @@ test('数值不写单位', { verdict: 'correct', score: 40 }, () =>
   ]),
 );
 
-probe(
-  'A_1 直接用已知量写（正确但符号集不同）',
-  () => runTarget(target, withStep('A_1', { formula: 'A_1 = q*l/(2*sigma_allow)' })),
-  '数学上和标答等价；但符号集是 q,l,sigma_allow，不是 F_N1,sigma_allow',
+test('数值兜底：A_1 直接用已知量写', { verdict: 'correct', score: 40 }, () =>
+  runTarget(target, withStep('A_1', { formula: 'A_1 = q*l/(2*sigma_allow)' })),
 );
 test('全角等号（目标题）', { verdict: 'correct', score: 40 }, () =>
   runTarget(target, withStep('F_N1', { formula: 'F_N1 ＝ q*l/2' })),
 );
-probe(
-  '用 30° 写角度',
-  () => runTarget(target, withStep('F_N2', { formula: 'F_N2 = F_N1/sin(30°)' })),
-  '° 现在能解析成 30*pi/180，但符号集仍缺 alpha，要等数值兜底策略',
+test('数值兜底：用 30° 写角度', { verdict: 'correct', score: 40 }, () =>
+  runTarget(target, withStep('F_N2', { formula: 'F_N2 = F_N1/sin(30°)' })),
 );
-probe('用 pi/6 写角度', () => runTarget(target, withStep('F_N2', { formula: 'F_N2 = F_N1/sin(pi/6)' })));
+test('数值兜底：用 pi/6 写角度', { verdict: 'correct', score: 40 }, () =>
+  runTarget(target, withStep('F_N2', { formula: 'F_N2 = F_N1/sin(pi/6)' })),
+);
 probe('漏写下标的 FN1', () => runTarget(target, withStep('F_N1', { formula: 'FN1 = q*l/2' })));
+probe('纯数字不算公式（A_1 = 1765）', () => runTarget(target, withStep('A_1', { formula: 'A_1 = 1765' })));
+probe(
+  '只在本题数据下相等的写法（F_N2 = F_N1 + 300000）',
+  () => runTarget(target, withStep('F_N2', { formula: 'F_N2 = F_N1 + 300000' })),
+  '数值兜底会判对；这是 B 方案接受的代价（真实考试数据变了就露馅）',
+);
+probe('自引用（A_1 = A_1）', () => runTarget(target, withStep('A_1', { formula: 'A_1 = A_1' })));
 
 test('公式写错（q*l/3）', { verdict: 'partial', score: 30 }, () =>
   runTarget(target, withStep('F_N1', { formula: 'F_N1 = q*l/3' })),

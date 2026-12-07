@@ -1140,6 +1140,7 @@ function targetArea(ctx, question) {
         if (diagnosis === 'formula' && formulaReason) detail = formulaReason;
         else if (diagnosis === 'value-format' && valueReason) detail = valueReason;
         else detail = DIAGNOSIS_TEXT[diagnosis] ?? '';
+        if (attempt.result.numericEquivalent) detail += '公式用了等价写法，按数值判对。';
         if (priorMismatch) detail += '注意：这个数和你前面填的值对不上，前面某步可能算错了。';
       } else detail = `+${earned} 分`;
 

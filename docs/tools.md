@@ -43,7 +43,7 @@
 | 切应力（扭转） | `shearStress` | `tau` | 应力 | `τ = T·ρ/I_p`，最大 `τ_max = T/W_p` |
 | 扭转角 | `twistAngle` | `phi` | 角度 | `φ = T·l/(G·I_p)` |
 | 单位长度扭转角 | `unitTwistAngle` | `theta` | 单位长度转角 | `θ = T/(G·I_p)`，刚度条件用 |
-| 抗扭截面系数 | `torsionModulus` | `W_p` | 截面系数 | `W_p = I_p/R` |
+| 扭转截面系数 | `torsionModulus` | `W_p` | 截面系数 | `W_p = I_p/R`（老师也叫「抗扭截面系数」） |
 | 极惯性矩 | `polarInertiaMoment` | `I_p` | 惯性矩 | 圆截面 `I_p = πd⁴/32` |
 
 ## 3. 弯曲（内力 + 应力）

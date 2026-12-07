@@ -41,7 +41,7 @@ export const TOOL_GROUPS = [
       { id: 'shearStress', name: '切应力（扭转）', symbol: 'tau', dim: 'stress' },
       { id: 'twistAngle', name: '扭转角', symbol: 'phi', dim: 'angle' },
       { id: 'unitTwistAngle', name: '单位长度扭转角', symbol: 'theta', dim: 'anglePerLength' },
-      { id: 'torsionModulus', name: '抗扭截面系数', symbol: 'W_p', dim: 'sectionModulus' },
+      { id: 'torsionModulus', name: '扭转截面系数', symbol: 'W_p', dim: 'sectionModulus' },
       { id: 'polarInertiaMoment', name: '极惯性矩', symbol: 'I_p', dim: 'inertia' },
     ],
   },

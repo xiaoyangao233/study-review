@@ -53,6 +53,34 @@ function close(a, b) {
   return Math.abs(a - b) <= REL_TOL * Math.max(Math.abs(a), Math.abs(b)) + 1e-12;
 }
 
+// 目标题的「数值兜底」：符号集和标答不同时，用标答环境把右边算一遍，
+// 和这一步的标准值比。只接受含符号的式子（纯数字不算），容差 1e-9。
+//
+// 注意：它在给定数据下判等，所以「只在这组数据下碰巧相等」的写法也会过；
+// 这是为了不误伤用已知量写的正确解而接受的代价。
+function numericEquivalent(rhs, env, expected) {
+  if (!Number.isFinite(expected)) return { ok: false };
+  let ast;
+  try {
+    ast = parse(rhs);
+  } catch {
+    return { ok: false };
+  }
+  const symbols = [...symbolsOf(ast)];
+  if (!symbols.length) return { ok: false, reason: '右边只有数字' };
+  if (symbols.some((name) => !(name in env))) return { ok: false };
+  let value;
+  try {
+    value = evaluate(ast, env);
+  } catch {
+    return { ok: false };
+  }
+  if (!Number.isFinite(value)) return { ok: false };
+  const scale = Math.max(1, Math.abs(value), Math.abs(expected));
+  if (Math.abs(value - expected) > 1e-9 * scale) return { ok: false };
+  return { ok: true, value, symbols };
+}
+
 // 学生填的数值 → SI
 export function studentValueSI(text, targetUnit) {
   const parsed = parseQuantity(text);
@@ -81,9 +109,20 @@ export function splitEquation(text) {
 export function judgeTargetStep({ question, target, studentFormula, studentValue, studentEnv }) {
   const { lhs, rhs } = splitEquation(studentFormula);
 
+  // 标准环境：已知量 + 排在前面的目标（题目按依赖顺序录）。
+  // 后面的目标、以及这一步自己，不能出现在兜底环境里，否则 A_1 = A_1 这种写法会白拿分。
+  const { env: standardEnv, values } = standardValues(question);
+  const targets = question.targets ?? [];
+  const targetIndex = targets.indexOf(target);
+  for (let index = Math.max(0, targetIndex); index < targets.length; index += 1) {
+    delete standardEnv[targets[index].symbol];
+  }
+  const expectedStandard = values[target.symbol] ?? Number.NaN;
+
   let formulaOk = false;
   let formulaResult = null;
   let formulaReason = '';
+  let numericEquivalentUsed = false;
 
   if (!lhs) {
     formulaReason = `要写成 ${target.symbol} = …… 的完整形式`;
@@ -95,6 +134,21 @@ export function judgeTargetStep({ question, target, studentFormula, studentValue
     formulaResult = judgeFormula(target.formula, rhs);
     formulaOk = formulaResult.verdict === 'correct';
     formulaReason = formulaResult.reason;
+
+    if (!formulaOk) {
+      const fallback = numericEquivalent(rhs, standardEnv, expectedStandard);
+      if (fallback.ok) {
+        numericEquivalentUsed = true;
+        formulaOk = true;
+        formulaResult = {
+          ...formulaResult,
+          verdict: 'correct',
+          kind: 'numeric-equivalent',
+          reason: `数值上和标准答案一致（你用了 ${fallback.symbols.join('、')}），公式分照给。`,
+        };
+        formulaReason = formulaResult.reason;
+      }
+    }
   }
 
   let expectedStudent = Number.NaN;
@@ -105,9 +159,6 @@ export function judgeTargetStep({ question, target, studentFormula, studentValue
       expectedStudent = Number.NaN;
     }
   }
-
-  const { values } = standardValues(question);
-  const expectedStandard = values[target.symbol] ?? Number.NaN;
 
   const value = studentValueSI(studentValue, target.unit);
   const actualSI = value.ok ? value.si : Number.NaN;
@@ -133,6 +184,7 @@ export function judgeTargetStep({ question, target, studentFormula, studentValue
     valueOk,
     selfConsistent,
     priorMismatch,
+    numericEquivalent: numericEquivalentUsed,
     diagnosis,
     points,
     formulaResult,

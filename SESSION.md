@@ -187,7 +187,7 @@ pwsh -File tools/build-docs.ps1       # 重新生成 docs 的 HTML
 - 公开仓库**不含学校题目截图**（`.gitignore` 排除 `import/*.png` 和含原题的 docs 截图）
 - 本地备份：`D:\DSH工作区\StudyReview-backup-2026-12-07.zip`
 
-网络备注：校园 DNS 会把 `github.com` 解析到死 IP，临时用 hosts 固定为 `20.247.166.64`；长期建议把 DNS 改成 `223.5.5.5`。hosts 备份在同目录 `hosts.bak.20261207`。
+网络备注：校园 DNS 会把 `github.com` 解析到死 IP。2026-12-07 复工时原来的 `20.247.166.64` 已不可达，hosts 改成 `20.205.243.166`（改前备份：`D:\DSH工作区\复习小站\hosts.bak.20261207-1130`）。GitHub 连接不稳定，push 失败时多试几次。长期建议把 DNS 改成 `223.5.5.5`。
 
 ---
 

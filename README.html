@@ -84,11 +84,12 @@ img { max-width: 100%; border-radius: 12px; border: 1px solid var(--line); }
 <h2>30 秒跑起来</h2>
 <pre><code>双击 run.bat            →  自动打开 http://127.0.0.1:8123/
 </code></pre>
-<p>第一次打开题库是空的，两种方式开始：</p>
+<p>第一次打开题库可能为空（<code>data/questions.json</code> 默认是空的；如果放了 <code>data/local/questions.json</code> 会自动合并）。两种方式开始：</p>
 <ol>
 <li>去「题库」页点 <strong>载入示例题</strong>（8 道材料力学 / 大学物理的题）</li>
 <li>自己录一道：填题干、等号左边、标准答案，保存</li>
 </ol>
+<p>自己录的题存在浏览器里；想放进题库文件，见 <a href="docs/storage.md">题目存放</a>。</p>
 <p>练习页输入答案后按 <strong>Enter</strong> 或点提交。</p>
 <p><strong>窗口一闪就没 / 打不开？</strong></p>
 <ul>
@@ -97,7 +98,7 @@ img { max-width: 100%; border-radius: 12px; border: 1px solid var(--line); }
 <li>黑窗口别关，关掉就等于停止服务；中文显示成乱码不影响使用，地址是纯 ASCII 的。</li>
 </ul>
 <p>跑测试：</p>
-<pre><code>npm test                →  81 个测试，覆盖词法 / 语法 / 化简 / LaTeX / 判题 / 单位 / 计算题计分 / 分类标签 / 示例题
+<pre><code>npm test                →  85 个测试，覆盖词法 / 语法 / 化简 / LaTeX / 判题 / 单位 / 计算题计分 / 分类标签 / 示例题
 </code></pre>
 <p>浏览器端还有三个自测页：<a href="http://127.0.0.1:8123/test/browser-smoke.html">http://127.0.0.1:8123/test/browser-smoke.html</a>（基础流程，20 项检查）、<a href="http://127.0.0.1:8123/test/calc-smoke.html">http://127.0.0.1:8123/test/calc-smoke.html</a>（计算题：方程组步 + 公式步）、<a href="http://127.0.0.1:8123/test/nav-smoke.html">http://127.0.0.1:8123/test/nav-smoke.html</a>（不交卷跳题，草稿保留）。标题会变成 PASS / FAIL。</p>
 <blockquote>
@@ -183,6 +184,10 @@ img { max-width: 100%; border-radius: 12px; border: 1px solid var(--line); }
 <td>练习页按科目 / 章节 / 题型筛；题库按「科目 → 章节」分组；卡片带题型、章节、知识点标签</td>
 </tr>
 <tr>
+<td><strong>题库存放</strong></td>
+<td>公开题库 <code>data/questions.json</code> + 私有 <code>data/local/questions.json</code>（gitignore）；启动时按稳定 id 合并，记录仍本地；<code>npm run validate</code> 校验</td>
+</tr>
+<tr>
 <td><strong>方程组判分</strong></td>
 <td>代标准解查方程对不对、对未知量求秩查够不够、代你自己的数查自洽；错方程 / 多余方程扣分；对 B 点取矩不再要求题目列出</td>
 </tr>
@@ -196,7 +201,7 @@ img { max-width: 100%; border-radius: 12px; border: 1px solid var(--line); }
 </tr>
 <tr>
 <td>题库</td>
-<td>手动录题、删题、导入 / 导出 JSON、一键示例题</td>
+<td>手动录题、删题、导入 / 导出 JSON（带 id 会更新而不是重复）、一键示例题</td>
 </tr>
 <tr>
 <td>统计</td>
@@ -243,6 +248,11 @@ img { max-width: 100%; border-radius: 12px; border: 1px solid var(--line); }
 │  │  └─ stats.js          统计页
 │  └─ styles/app.css       全部样式，配色变量集中在 :root
 │
+├─ data/
+│  ├─ questions.json       公开题库（提交）
+│  └─ local/               私有题库（gitignore，放学校题）
+│     └─ questions.json
+│
 ├─ import/                 题目截图 + 导入用的 JSON
 │  ├─ 轴向拉伸与压缩-1.json  分步题（8 个得分点）
 │  ├─ 轴向拉伸与压缩-目标版.json  计算题（4 个可判目标，公式步）
@@ -254,6 +264,7 @@ img { max-width: 100%; border-radius: 12px; border: 1px solid var(--line); }
 │  ├─ steps.test.js        多步题 + 单位判分的测试
 │  ├─ calculation.test.js  计算题量池 + 分步计分测试
 │  ├─ question.test.js     题型标签 / 筛选分类测试
+│  ├─ bank.test.js         题库文件合并 / 稳定 id 导入测试
 │  ├─ latex-render.test.js 用 node:vm 跑 KaTeX，确认生成的 LaTeX 不报错
 │  ├─ browser-smoke.html   浏览器端基础流程自测（真 DOM、真点击）
 │  ├─ calc-smoke.html      计算题分步流程自测（方程组步 + 公式步）
@@ -269,6 +280,7 @@ img { max-width: 100%; border-radius: 12px; border: 1px solid var(--line); }
 │  ├─ tools.md             工具清单（按材料力学章节）
 │  ├─ calculation.md       ★ 计算题：分步公式/方程组 + 计分规则
 │  ├─ system.md            方程组的判分规则（残差 + 秩 + 自洽）
+│  ├─ storage.md           题目存放：文件题库 + 本地记录 + 导入合并规则
 │  ├─ ideas.md             想法记录（AI 生成题图 + 截线放置等）
 │  └─ screenshot-system.png README 里的截图（方程组模式）
 ├─ tools/build-docs.ps1    md → html（改了文档跑一下，需要 Node）

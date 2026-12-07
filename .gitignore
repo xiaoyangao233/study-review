@@ -23,6 +23,9 @@ _*.html
 
 # 学校题目截图：不随公开仓库提交（本地保留）
 import/*.png
+
+# 本地私有题库（学校题、含版权的题）：不进公开仓库
+data/local/
 docs/screenshot.png
 docs/screenshot-multi.png
 docs/screenshot-multi-result.png

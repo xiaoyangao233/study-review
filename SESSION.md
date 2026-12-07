@@ -292,7 +292,7 @@ node server.js    # 或 run.bat
   - 方程组步：和公式步同一个工具栏，选「工具 + 位置」自动生成未知量（支反力 + B → F_B）；新行默认空，空行结束。
   - 计分按量去重：同一量取最高分，方程分只算一次；整题用过方程组步才把方程分计入满分（公式路径 20/20、方程组路径 40/40、混着走 40/40）。
   - 核心：`core/calculation.js`（量池 + 分步计分）、`ui/practice.js` 的 `calculationArea`；浏览器冒烟 `test/calc-smoke.html`。
-  - 规则见 [docs/calculation.md](docs/calculation.md)；`npm test` 81 通过，`npm run audit` 42/42。
+  - 规则见 [docs/calculation.md](docs/calculation.md)；`npm test` 85 通过，`npm run audit` 42/42。
 - **v3.1 按试玩反馈修正**：
   - **提交步骤不立刻给分**：步骤只记录输入，点「完成本题」后才统一判分、显示总分和每步结果（模拟真实做题）。
   - 步骤可以**单独删除**；删掉后计分和可用符号自动重算。
@@ -312,5 +312,13 @@ node server.js    # 或 run.bat
   - 练习页筛选栏加「题型」：全部 / 计算题 / 公式题 / 数值题 / 选择题 / 分步题。
   - 题库页改成「科目 → 章节」两级分组；计算题行显示「N 个可求量」/「N 个方程 · K 个未知量」，不再走空答案分支。
   - 练习卡片和题库行都加题型 chip。
-  - `npm test` 81 通过；三个浏览器冒烟（基础 / 计算题 / 跳题）全 PASS。
-- 下一步：题目存放（见讨论）、再按需要加章节统计 / 搜索。
+  - `npm test` 85 通过；三个浏览器冒烟（基础 / 计算题 / 跳题）全 PASS。
+- **v3.4 题库文件化**：
+  - `data/questions.json` 公开题库（提交，默认空）；`data/local/questions.json` 私有题库（`.gitignore`，放学校题）。
+  - `main.js` 启动时 `await loadBank()`：公开文件 → 私有文件 → localStorage 本地新增，按稳定 id 合并；文件不存在/离线自动退回 localStorage。
+  - `bankIds` 记录上次文件里的题；文件里删掉的题不会又从本地副本冒出来。
+  - `importJson` 改成带 id 导入会**更新**而不是重复新增；题库页提示「新增 N / 更新 M / 跳过 K」。
+  - `npm run validate`（`tools/validate-bank.mjs`）：检查坏题、缺 id、重复 id、题型统计。
+  - 记录仍只在 localStorage，不进题库文件；迁移方法见 [docs/storage.md](docs/storage.md)。
+  - `npm test` 85 通过；题库文件加载/空题库都做了浏览器实测。
+- 下一步：记录导出/备份（可选）、题库搜索、章节统计；多设备再考虑后端。

@@ -4,13 +4,15 @@
 // 页面切换用 URL 的 hash（#practice、#library、#stats），
 // 好处是刷新后还停在原来的页面，也方便直接分享某个页面。
 // ---------------------------------------------------------------------------
-import { loadState, saveState } from './store.js';
+import { loadBank, saveState } from './store.js';
 import { h } from './ui/dom.js';
 import { renderPractice, startWrongOnly } from './ui/practice.js';
 import { renderLibrary } from './ui/library.js';
 import { renderStats } from './ui/stats.js';
 
-const state = loadState();
+// 先读题库文件（data/questions.json + data/local/questions.json），再和 localStorage 合并。
+// 文件不存在 / 离线 / 没有 data/local 都会自动退回本地题库。
+const state = await loadBank();
 
 const TABS = [
   ['practice', '练习'],

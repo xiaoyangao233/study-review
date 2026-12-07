@@ -94,9 +94,12 @@ function toolbar(ctx) {
       if (!file) return;
       try {
         const text = await file.text();
-        const { added, skipped } = importJson(ctx.state, text);
+        const { added, updated, skipped } = importJson(ctx.state, text);
         ctx.save();
-        toast(`导入 ${added} 题${skipped ? `，跳过 ${skipped} 条不合格的` : ''}`, added ? 'ok' : 'warn');
+        const parts = [`新增 ${added} 题`];
+        if (updated) parts.push(`更新 ${updated} 题`);
+        if (skipped) parts.push(`跳过 ${skipped} 条不合格的`);
+        toast(`导入完成：${parts.join('，')}`, added || updated ? 'ok' : 'warn');
         ctx.render();
       } catch (error) {
         toast(`导入失败：${error.message}`, 'warn');

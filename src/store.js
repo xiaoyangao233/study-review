@@ -21,7 +21,7 @@ export function makeId() {
 }
 
 export function emptyState() {
-  return { version: 1, questions: [], records: [] };
+  return { version: 1, questions: [], records: [], bankIds: [] };
 }
 
 // 把读进来的数据补齐成合法结构。宁可丢一条坏数据，也不要整页崩掉。
@@ -296,7 +296,10 @@ export function loadState() {
     const records = (Array.isArray(parsed?.records) ? parsed.records : [])
       .filter((record) => record && typeof record.questionId === 'string')
       .slice(-MAX_RECORDS);
-    return { version: 1, questions, records };
+    const bankIds = (Array.isArray(parsed?.bankIds) ? parsed.bankIds : []).filter(
+      (id) => typeof id === 'string',
+    );
+    return { version: 1, questions, records, bankIds };
   } catch (error) {
     console.warn('读取本地题库失败，先给你一个空题库：', error);
     return emptyState();
@@ -312,6 +315,58 @@ export function saveState(state) {
     console.warn('保存失败（可能是浏览器隐私模式或空间满了）：', error);
     return false;
   }
+}
+
+// 题库文件（data/questions.json + data/local/questions.json）和本地新增合并。
+// 规则：
+//   · 文件里的题按 id 覆盖同 id 的本地副本（题库文件是唯一来源）；
+//   · 上次在 bankIds 里、这次文件里没有的题，视为已从文件删除，丢掉本地副本；
+//   · 本地新增（不在 bankIds 里）保留。
+export function mergeBank(local, fileQuestions) {
+  const bank = new Map();
+  for (const question of fileQuestions ?? []) bank.set(question.id, question);
+  const bankIds = [...bank.keys()];
+  const previousBankIds = new Set(Array.isArray(local?.bankIds) ? local.bankIds : []);
+  const questions = [...bank.values()];
+
+  for (const question of local?.questions ?? []) {
+    if (bank.has(question.id)) continue;
+    if (previousBankIds.has(question.id)) continue;
+    questions.push(question);
+  }
+
+  return { ...local, version: 1, questions, bankIds };
+}
+
+// 启动时加载题库文件。文件不存在 / 离线 / GitHub Pages 上没有 data/local 都正常，
+// 失败就退回 localStorage。
+export async function loadBank() {
+  const local = loadState();
+  const fileQuestions = [];
+  let loadedFile = false;
+
+  for (const url of ['data/questions.json', 'data/local/questions.json']) {
+    try {
+      const response = await fetch(url, { cache: 'no-store' });
+      if (!response.ok) continue;
+      const data = await response.json();
+      const list = Array.isArray(data) ? data : data?.questions;
+      if (!Array.isArray(list)) continue;
+      loadedFile = true;
+      for (const item of list) {
+        const clean = sanitizeQuestion(item);
+        if (clean) fileQuestions.push(clean);
+      }
+    } catch {
+      // 文件不存在（比如公开仓库没有 data/local）或离线：忽略
+    }
+  }
+
+  if (!loadedFile) return local;
+
+  const merged = mergeBank(local, fileQuestions);
+  saveState(merged);
+  return merged;
 }
 
 export function addQuestion(state, question) {
@@ -350,7 +405,8 @@ export function exportJson(state) {
   );
 }
 
-// 导入只加题，不动作答记录；id 重新生成，避免和现有题目撞车。
+// 导入支持稳定 id：带 id 且本地已有 → 覆盖；没有 id → 生成新 id。
+// 这样从题库文件导出的 JSON 再导入不会产生重复题，记录也能继续对上。
 export function importJson(state, text) {
   let parsed;
   try {
@@ -362,18 +418,33 @@ export function importJson(state, text) {
   if (!Array.isArray(list)) throw new Error('文件里找不到 questions 数组');
 
   let added = 0;
+  let updated = 0;
   let skipped = 0;
+
   for (const item of list) {
-    const clean = sanitizeQuestion({ ...item, id: undefined });
+    const rawId = typeof item?.id === 'string' ? item.id.trim() : '';
+    const clean = sanitizeQuestion({ ...item, id: rawId || undefined });
     if (!clean) {
       skipped += 1;
       continue;
     }
-    clean.id = makeId();
+
+    if (rawId) {
+      const index = state.questions.findIndex((question) => question.id === rawId);
+      if (index >= 0) {
+        state.questions[index] = clean;
+        updated += 1;
+        continue;
+      }
+    } else {
+      clean.id = makeId();
+    }
+
     state.questions.push(clean);
     added += 1;
   }
-  return { added, skipped };
+
+  return { added, updated, skipped };
 }
 
 export function statsFor(state) {

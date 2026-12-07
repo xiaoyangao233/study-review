@@ -92,7 +92,7 @@ src/store.js         数据：题库和记录存进 localStorage
 | 改分步题的判分规则 / 分值 | `core/judge.js` 的 `judgeMulti` / `judgeStep`；分值在题目 JSON 的 `steps[].points` | 改完记得加 `test/steps.test.js` 的断言 |
 | 加/改工具（轴力、剪力…） | `core/tools.js` 的 `TOOL_GROUPS` | 工具名、符号、量纲要和单位表对得上 |
 | 改目标驱动判分 | `core/target.js` 的 `judgeTargetStep`；题目 JSON 的 `given` / `targets` | 公式分和数值分是分开算的 |
-| 改方程组判分 | `core/target.js` 的 `judgeEquation` / `judgeSystem`；题目 JSON 的 `equations` / `unknowns` | 判的是「同一解集」，不是字符串 |
+| 改方程组判分 | `core/target.js` 的 `judgeSystem`；题目 JSON 的 `unknowns` / `equations` | 学生声明未知量 + 任意方程；规则见 [system.md](system.md) |
 | 加一个新希腊字母 | `text.js` 的 `GREEK_UNICODE` + `tokenizer.js` 的 `GREEK_WORDS` + `latex.js` 的 `GREEK_TEX` | |
 | 支持 `5%`、`千米` 之类 | `text.js` 的 `CHAR_MAP`，或 `tokenizer.js` 加规则 | 归一化是第一步 |
 | 让 `σ1` 也认成 `sigma_1` | `tokenizer.js` 的希腊字母分支（`readSubscript` 调用处） | 只对希腊字母做，别动普通字母 |

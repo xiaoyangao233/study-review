@@ -12,10 +12,12 @@ import {
   givenEnv,
   studentValueSI,
   splitEquation,
+  equationToExpression,
   DIAGNOSIS_TEXT,
 } from '../core/target.js';
 import { TOOL_GROUPS, TOOLS, deriveSymbol } from '../core/tools.js';
 import { parse } from '../core/parser.js';
+import { symbolsOf } from '../core/ast.js';
 import { tex } from '../core/latex.js';
 import { stripEquation } from '../core/text.js';
 import { addQuestion, addRecord } from '../store.js';
@@ -45,6 +47,8 @@ const session = {
   systemDraftType: '',
   systemDraftLocation: '',
   systemDraftFormula: '',
+  systemDeclared: [],
+  systemDeclaredInit: false,
   systemValues: {},
   systemGraded: false,
   systemResult: null,
@@ -86,6 +90,8 @@ function resetQuestionState() {
   session.questionMode = '';
   session.systemRows = [];
   session.systemDraftFormula = '';
+  session.systemDeclared = [];
+  session.systemDeclaredInit = false;
   session.systemValues = {};
   session.systemGraded = false;
   session.systemResult = null;
@@ -1253,6 +1259,28 @@ function addSystemEquation(ctx, question) {
     toast('先把方程写出来', 'warn');
     return;
   }
+
+  let symbols;
+  try {
+    symbols = [...symbolsOf(parse(equationToExpression(formula)))];
+  } catch (error) {
+    toast(`方程还看不懂：${error.message}`, 'warn');
+    return;
+  }
+
+  const givenSymbols = new Set(question.given.map((item) => item.symbol));
+  const foreign = symbols.filter(
+    (symbol) => !givenSymbols.has(symbol) && !session.systemDeclared.includes(symbol),
+  );
+  if (foreign.length) {
+    toast(`${foreign.join('、')} 没有声明为未知量，先去上面勾选`, 'warn');
+    return;
+  }
+  if (!symbols.some((symbol) => session.systemDeclared.includes(symbol))) {
+    toast('方程里没有你声明的未知量', 'warn');
+    return;
+  }
+
   session.systemRows.push({
     type,
     location,
@@ -1265,7 +1293,16 @@ function addSystemEquation(ctx, question) {
 }
 
 function submitSystem(ctx, question) {
-  session.systemResult = judgeSystem(question, session.systemRows, session.systemValues);
+  if (!session.systemDeclared.length) {
+    toast('先在「先声明」里勾选要求哪些未知量', 'warn');
+    return;
+  }
+  session.systemResult = judgeSystem(
+    question,
+    session.systemRows,
+    session.systemValues,
+    session.systemDeclared,
+  );
   session.systemGraded = true;
   ctx.render();
 }
@@ -1275,7 +1312,7 @@ function finishSystem(ctx, question) {
     addRecord(ctx.state, {
       questionId: question.id,
       verdict: session.systemResult.verdict,
-      userText: `${session.systemRows.length} 个方程 / ${session.systemResult.score} 分`,
+      userText: `${session.systemRows.length} 个方程 / ${session.systemDeclared.length} 个未知量 / ${session.systemResult.score} 分`,
       at: Date.now(),
     });
     session.systemRecorded = true;
@@ -1286,6 +1323,11 @@ function finishSystem(ctx, question) {
 
 function systemArea(ctx, question) {
   if (session.systemGraded) return systemResultBlock(ctx, question);
+
+  if (!session.systemDeclaredInit) {
+    session.systemDeclared = question.unknowns.map((item) => item.symbol);
+    session.systemDeclaredInit = true;
+  }
 
   const types = question.equationTypes.length
     ? question.equationTypes
@@ -1299,7 +1341,40 @@ function systemArea(ctx, question) {
   }
 
   const wrap = h('div', { class: 'system-area' });
-  wrap.append(h('div', { class: 'mode-note' }, '方程组：先把方程都列出来，再统一填未知量，最后交卷。'));
+  wrap.append(h('div', { class: 'mode-note' }, '方程组：先声明要求哪些量，再列方程、填数值，最后交卷。'));
+
+  const declareRow = h(
+    'div',
+    { class: 'symbol-help system-declare' },
+    h('span', { class: 'symbol-help-label' }, '先声明：要求出'),
+    ...question.unknowns.map((unknown) => {
+      const on = session.systemDeclared.includes(unknown.symbol);
+      return h(
+        'button',
+        {
+          class: `symbol-chip${on ? ' on' : ''}`,
+          type: 'button',
+          title: on ? '点击取消声明' : '点击声明',
+          onClick: () => {
+            session.systemDeclared = on
+              ? session.systemDeclared.filter((symbol) => symbol !== unknown.symbol)
+              : [...session.systemDeclared, unknown.symbol];
+            ctx.render();
+          },
+        },
+        mathNode(unknown.symbol),
+        h('em', {}, unknown.label),
+      );
+    }),
+  );
+  wrap.append(
+    declareRow,
+    h(
+      'p',
+      { class: 'answer-tip' },
+      '取消勾选表示这步不解它（会少拿分）；方程里出现的量必须在这份声明或已知量里。',
+    ),
+  );
 
   const typeSelect = h(
     'select',
@@ -1329,6 +1404,38 @@ function systemArea(ctx, question) {
       )
     : null;
 
+  const symbolHint = h('p', { class: 'answer-tip system-symbols' }, '写方程时会在这里显示识别到的量');
+  const updateSymbolHint = () => {
+    const text = session.systemDraftFormula.trim();
+    symbolHint.textContent = '';
+    symbolHint.classList.remove('is-bad');
+    if (!text) {
+      symbolHint.append('写方程时会在这里显示识别到的量');
+      return;
+    }
+    let symbols;
+    try {
+      symbols = [...symbolsOf(parse(equationToExpression(text)))];
+    } catch {
+      symbolHint.append('这个写法还看不懂（继续写）');
+      return;
+    }
+    if (!symbols.length) {
+      symbolHint.append('还没识别到量');
+      return;
+    }
+    const givenSet = new Set(question.given.map((item) => item.symbol));
+    const parts = symbols.map((symbol) => {
+      if (givenSet.has(symbol)) return `${symbol}（已知）`;
+      if (session.systemDeclared.includes(symbol)) return `${symbol}（未知）`;
+      return `${symbol}（没声明）`;
+    });
+    symbolHint.append(`识别到：${parts.join('、')}`);
+    if (symbols.some((symbol) => !givenSet.has(symbol) && !session.systemDeclared.includes(symbol))) {
+      symbolHint.classList.add('is-bad');
+    }
+  };
+
   const formulaInput = h('input', {
     class: 'answer-input system-formula',
     type: 'text',
@@ -1338,6 +1445,7 @@ function systemArea(ctx, question) {
     placeholder: '写方程，例如 F_B*l - F*a = 0（不要代数字）',
     onInput: (event) => {
       session.systemDraftFormula = event.target.value;
+      updateSymbolHint();
     },
     onKeydown: (event) => {
       if (event.key === 'Enter') {
@@ -1346,6 +1454,7 @@ function systemArea(ctx, question) {
       }
     },
   });
+  updateSymbolHint();
 
   wrap.append(
     h(
@@ -1357,6 +1466,7 @@ function systemArea(ctx, question) {
       pointSelect,
     ),
     formulaInput,
+    symbolHint,
     h(
       'div',
       { class: 'actions' },
@@ -1395,8 +1505,10 @@ function systemArea(ctx, question) {
     wrap.append(list);
   }
 
+  const declaredSet = new Set(session.systemDeclared);
   const values = h('div', { class: 'system-values' }, h('div', { class: 'field-label' }, '解出未知量'));
-  for (const unknown of question.unknowns) {
+  const shownUnknowns = question.unknowns.filter((unknown) => declaredSet.has(unknown.symbol));
+  for (const unknown of shownUnknowns) {
     values.append(
       h(
         'label',
@@ -1415,6 +1527,19 @@ function systemArea(ctx, question) {
       ),
     );
   }
+  if (!shownUnknowns.length) {
+    values.append(h('p', { class: 'answer-tip' }, '还没有声明未知量——先在上面勾选要求哪些量。'));
+  }
+  const hiddenUnknowns = question.unknowns.filter((unknown) => !declaredSet.has(unknown.symbol));
+  if (hiddenUnknowns.length) {
+    values.append(
+      h(
+        'p',
+        { class: 'answer-tip' },
+        `未声明（不计分）：${hiddenUnknowns.map((unknown) => unknown.symbol).join('、')}`,
+      ),
+    );
+  }
   wrap.append(values);
 
   wrap.append(
@@ -1425,7 +1550,7 @@ function systemArea(ctx, question) {
         'button',
         {
           class: 'btn btn-primary',
-          disabled: !session.systemRows.length,
+          disabled: !session.systemRows.length || !session.systemDeclared.length,
           onClick: () => submitSystem(ctx, question),
         },
         '交卷',
@@ -1458,7 +1583,7 @@ function systemResultBlock(ctx, question) {
       'div',
       { class: 'result-head' },
       badge(result.verdict),
-      h('p', { class: 'result-reason' }, `得 ${result.score} / ${result.total} 分。`),
+      h('p', { class: 'result-reason' }, `得 ${result.score} / ${result.total} 分。${result.reason}`),
     ),
   );
 
@@ -1469,12 +1594,21 @@ function systemResultBlock(ctx, question) {
   );
   const equationBody = h('tbody');
   for (const item of result.equations) {
+    const statusText = item.ok
+      ? '✓'
+      : item.status === 'redundant'
+        ? '多余'
+        : item.status === 'inconsistent'
+          ? '代入不成立'
+          : item.status === 'empty'
+            ? '空'
+            : '✗';
     equationBody.append(
       h(
         'tr',
         {},
-        h('td', {}, item.label),
-        h('td', {}, item.ok ? h('span', { class: 'ok' }, '✓') : h('span', { class: 'bad' }, '✗')),
+        h('td', {}, item.label, h('div', { class: 'mono muted' }, item.formula)),
+        h('td', {}, h('span', { class: item.ok ? 'ok' : 'bad' }, statusText)),
         h('td', { class: 'muted' }, item.reason),
       ),
     );
@@ -1494,6 +1628,7 @@ function systemResultBlock(ctx, question) {
   const valueBody = h('tbody');
   for (const item of result.values) {
     const unknown = question.unknowns.find((entry) => entry.symbol === item.symbol);
+    const status = !item.declared ? '未声明' : item.ok ? '✓' : '✗';
     valueBody.append(
       h(
         'tr',
@@ -1501,7 +1636,15 @@ function systemResultBlock(ctx, question) {
         h('td', {}, item.label || item.symbol),
         h('td', { class: 'mono' }, item.value || '（空）'),
         h('td', { class: 'mono' }, `${unknown?.value ?? ''} ${unknown?.unit ?? ''}`.trim()),
-        h('td', {}, item.ok ? h('span', { class: 'ok' }, '✓') : h('span', { class: 'bad' }, '✗')),
+        h(
+          'td',
+          {},
+          h(
+            'span',
+            { class: !item.declared ? 'muted' : item.ok ? 'ok' : 'bad' },
+            status,
+          ),
+        ),
       ),
     );
   }

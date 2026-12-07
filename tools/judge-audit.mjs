@@ -77,13 +77,12 @@ function runTarget(question, steps) {
   return { verdict, score, total, steps: attempts };
 }
 
-function runSystem(question, rows, values) {
+function runSystem(question, rows, values, declared = null) {
   const result = judgeSystem(
     question,
-    // 注意：judgeSystem 按 id 匹配方程，而不是 type + location。
-    // 界面里 addSystemEquation 会自己拼 id；这里必须跟着拼，否则全部算「没写」。
     rows.map(([type, location, formula]) => ({ type, location, id: `${type}:${location}`, formula })),
     values,
+    declared,
   );
   return result;
 }
@@ -102,7 +101,7 @@ function detail(run) {
     }
   } else if (run.equations) {
     for (const eq of run.equations) {
-      lines.push(`      · 方程 ${eq.label} → ${eq.ok ? 'ok' : 'no'}（${eq.points} 分）：${eq.reason}`);
+      lines.push(`      · ${eq.label} → ${eq.ok ? 'ok' : eq.status}：${eq.reason}`);
     }
     for (const value of run.values) {
       const state = value.ok ? 'ok' : 'no';
@@ -345,16 +344,18 @@ test('未知量写 SI 单位', { verdict: 'correct', score: 40 }, () =>
   runSystem(system, SYS_ROWS, { F_A: '7500 N', F_B: '2500 N' }),
 );
 
-probe('改对 B 点取矩（同样正确，但题目没列 B）', () =>
-  runSystem(system, [['moment', 'B', 'F_A*l - F*(l-a) = 0'], SYS_ROWS[1]], SYS_VALUES));
-probe('多余方程（不加分也不扣分）', () =>
-  runSystem(system, [...SYS_ROWS, ['vertical', 'none', 'F_A = F*(l-a)/l']], SYS_VALUES));
+test('对 B 点取矩也认（不再要求题目列出 B）', { verdict: 'correct', score: 40 }, () =>
+  runSystem(system, [['moment', 'B', 'F_A*l - F*(l-a) = 0'], SYS_ROWS[1]], SYS_VALUES),
+);
+test('多写一条正确但相关的方程要扣分', { verdict: 'partial', score: 30 }, () =>
+  runSystem(system, [...SYS_ROWS, ['vertical', 'none', 'F_A = F*(l-a)/l']], SYS_VALUES),
+);
 probe('方程顺序颠倒（先写竖向、后写取矩）', () => runSystem(system, [SYS_ROWS[1], SYS_ROWS[0]], SYS_VALUES));
 test('方程用全角等号', { verdict: 'correct', score: 40 }, () =>
   runSystem(system, [['moment', 'A', 'F_B*l ＝ F*a'], SYS_ROWS[1]], SYS_VALUES),
 );
 
-test('方程写错（F_A - F_B - F = 0）', { verdict: 'partial', score: 30 }, () =>
+test('方程写错（F_A - F_B - F = 0）', { verdict: 'partial', score: 20 }, () =>
   runSystem(system, [SYS_ROWS[0], ['vertical', 'none', 'F_A - F_B - F = 0']], SYS_VALUES),
 );
 
@@ -362,6 +363,11 @@ test('未知量单位错（7.5 mm）', { verdict: 'partial', score: 30 }, () =>
   runSystem(system, SYS_ROWS, { F_A: '7.5 mm', F_B: '2.5 kN' }),
 );
 
+test('只声明 F_A，用对 B 点取矩也能拿 F_A 的分', { verdict: 'partial', score: 20 }, () =>
+  runSystem(system, [['moment', 'B', 'F_A*l - F*(l-a) = 0']], { F_A: '7.5 kN' }, ['F_A']),
+);
+probe('方程用了没声明的 F_B', () =>
+  runSystem(system, [['vertical', 'none', 'F_A + F_B = F']], { F_A: '7.5 kN' }, ['F_A']));
 probe('方程里没有未知量（l = 4）', () => runSystem(system, [['moment', 'A', 'l = 4'], SYS_ROWS[1]], SYS_VALUES));
 
 // ---- 跑 ---------------------------------------------------------------------

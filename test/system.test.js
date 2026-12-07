@@ -65,6 +65,60 @@ test('system: 方程对但数值错，只拿方程分', () => {
   const result = judgeSystem(question, rows, { F_A: '8 kN', F_B: '2 kN' });
   assert.equal(result.verdict, 'partial');
   assert.equal(result.score, 20);
+  assert.equal(result.equations[0].status, 'inconsistent');
+  assert.equal(result.equations[1].status, 'ok');
+});
+
+test('system: 对 B 点取矩也认（不再要求题目列出 B）', () => {
+  const rows = [
+    { id: 'moment:B', formula: 'F_A*l - F*(l-a) = 0' },
+    { id: 'vertical:none', formula: 'F_A + F_B = F' },
+  ];
+  const result = judgeSystem(question, rows, { F_A: '7.5 kN', F_B: '2.5 kN' });
+  assert.equal(result.verdict, 'correct');
+  assert.equal(result.score, 40);
+  assert.equal(result.rank, 2);
+});
+
+test('system: 多写一条正确但相关的方程要扣分', () => {
+  const rows = [
+    { id: 'moment:A', formula: 'F_B*l = F*a' },
+    { id: 'vertical:none', formula: 'F_A + F_B = F' },
+    { id: 'extra', formula: 'F_A = F*(l-a)/l' },
+  ];
+  const result = judgeSystem(question, rows, { F_A: '7.5 kN', F_B: '2.5 kN' });
+  assert.equal(result.verdict, 'partial');
+  assert.equal(result.score, 30);
+  assert.equal(result.equations[2].status, 'redundant');
+});
+
+test('system: 写错的方程要扣分', () => {
+  const rows = [
+    { id: 'moment:A', formula: 'F_B*l = F*a' },
+    { id: 'vertical:none', formula: 'F_A - F_B - F = 0' },
+  ];
+  const result = judgeSystem(question, rows, { F_A: '7.5 kN', F_B: '2.5 kN' });
+  assert.equal(result.verdict, 'partial');
+  assert.equal(result.score, 20);
+  assert.equal(result.equations[1].status, 'wrong');
+});
+
+test('system: 只声明 F_A，用对 B 点取矩也能拿 F_A 的分', () => {
+  const rows = [{ id: 'moment:B', formula: 'F_A*l - F*(l-a) = 0' }];
+  const result = judgeSystem(question, rows, { F_A: '7.5 kN' }, ['F_A']);
+  assert.equal(result.verdict, 'partial');
+  assert.equal(result.score, 20);
+  assert.equal(result.values[0].declared, true);
+  assert.equal(result.values[1].declared, false);
+});
+
+test('system: 方程用了没声明的量，判错', () => {
+  const rows = [{ id: 'vertical:none', formula: 'F_A + F_B = F' }];
+  const result = judgeSystem(question, rows, { F_A: '7.5 kN' }, ['F_A']);
+  assert.equal(result.verdict, 'partial');
+  assert.equal(result.score, 10);
+  assert.equal(result.equations[0].status, 'error');
+  assert.match(result.equations[0].reason, /F_B 没有声明/);
 });
 
 test('store: 方程组题能通过 sanitize', () => {

@@ -97,7 +97,7 @@ img { max-width: 100%; border-radius: 12px; border: 1px solid var(--line); }
 <li>黑窗口别关，关掉就等于停止服务；中文显示成乱码不影响使用，地址是纯 ASCII 的。</li>
 </ul>
 <p>跑测试：</p>
-<pre><code>npm test                →  15 组测试，覆盖词法 / 语法 / 化简 / LaTeX / 判题 / 示例题
+<pre><code>npm test                →  70 个测试，覆盖词法 / 语法 / 化简 / LaTeX / 判题 / 单位 / 方程组 / 示例题
 </code></pre>
 <p>浏览器端还有一个人工自测页：<a href="http://127.0.0.1:8123/test/browser-smoke.html">http://127.0.0.1:8123/test/browser-smoke.html</a>（打开就会自动跑 20 项检查，标题会变成 PASS / FAIL）。</p>
 <blockquote>
@@ -175,8 +175,8 @@ img { max-width: 100%; border-radius: 12px; border: 1px solid var(--line); }
 <td>学生自选「工具 + 位置」声明这一步算什么，写<strong>完整等式</strong>（<code>F_N1 = q*l/2</code>）再填数值；符号系统生成，公式分和数值分分开给，提交后用 KaTeX 排版</td>
 </tr>
 <tr>
-<td><strong>方程组</strong>（试验）</td>
-<td>不是独立题型：任何题都能在「单步 / 方程组」之间切换；列方程 + 填未知量，统一交卷；方程按「同一解集」判等价</td>
+<td><strong>方程组</strong></td>
+<td>不是独立题型：任何题都能在「单步 / 方程组」之间切换；学生先声明未知量，再写任意方程；判「方程对不对 + 够不够 + 代你的数成不成立」，错/多余扣分</td>
 </tr>
 <tr>
 <td><strong>单位</strong></td>
@@ -252,6 +252,8 @@ img { max-width: 100%; border-radius: 12px; border: 1px solid var(--line); }
 │  ├─ change-guide.md      ★ 想改功能时查的表：需求 → 文件 → 函数
 │  ├─ change-guide.html    上面这份的网页版
 │  ├─ architecture.md      ★ 模块边界硬规则（测试会检查）
+│  ├─ tools.md             工具清单（按材料力学章节）
+│  ├─ system.md            方程组判分规则（声明未知量 + 任意方程）
 │  ├─ ideas.md             想法记录（AI 生成题图 + 截线放置等）
 │  └─ screenshot-system.png README 里的截图（方程组模式）
 ├─ tools/build-docs.ps1    md → html（改了文档跑一下，需要 Node）

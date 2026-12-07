@@ -310,49 +310,252 @@ export function judgeEquation(studentText, standardFormula, unknowns = []) {
   return { ok: true, ratio };
 }
 
-// 判一整道方程组题：方程 + 未知量数值
-export function judgeSystem(question, studentEquations = [], studentValues = {}) {
-  const unknownSymbols = question.unknownSymbols ?? (question.unknowns ?? []).map((item) => item.symbol);
-  const used = new Set();
-  const equations = (question.equations ?? []).map((standard) => {
-    const id = `${standard.type}:${standard.location ?? 'none'}`;
-    const index = studentEquations.findIndex((item, i) => !used.has(i) && item.id === id);
-    if (index === -1) {
-      return { id, label: standard.label, ok: false, points: 0, reason: '没有写这个方程' };
-    }
-    used.add(index);
-    const judged = judgeEquation(studentEquations[index].formula, standard.formula, unknownSymbols);
-    return {
-      id,
-      label: standard.label,
-      ok: judged.ok,
-      points: judged.ok ? Number(standard.points) || 0 : 0,
-      reason: judged.ok ? '和标准方程等价' : judged.reason,
-    };
-  });
+// ---- 方程组（学生自己声明未知量）-------------------------------------------
+//
+// 判分不再要求「方程类型 + 位置」和题目一一对上。学生先声明要求哪些量，
+// 然后写任意方程；判分做三件事：
+//   1. 方程对不对：把标准解代进去，两边应该相等（残差接近 0）
+//   2. 方程够不够：对声明的未知量求数值梯度、算秩；秩到 n 才算能解出来
+//   3. 数据自洽：把学生自己填的值代回他的方程，应该成立
+// 错误 / 多余的方程要扣分：每个错误或线性相关的方程扣「一份方程分」。
 
-  const values = (question.unknowns ?? []).map((unknown) => {
+const EQUATION_TOL = 1e-6; // 标准解处判方程对不对
+const SELF_TOL = 0.01; // 学生自己的数有舍入，自洽检查放宽到 1%
+const RANK_TOL = 1e-6; // 线性相关的判定
+
+function equationResidual(formula, env) {
+  const raw = normalizeText(String(formula ?? ''));
+  const index = raw.indexOf('=');
+  const leftText = index === -1 ? '0' : raw.slice(0, index);
+  const rightText = index === -1 ? raw : raw.slice(index + 1);
+  let left;
+  let right;
+  try {
+    left = evaluate(parse(leftText.trim() || '0'), env);
+    right = evaluate(parse(rightText.trim() || '0'), env);
+  } catch {
+    return { ok: false };
+  }
+  if (!Number.isFinite(left) || !Number.isFinite(right)) return { ok: false };
+  return { ok: true, residual: left - right, scale: Math.max(1, Math.abs(left), Math.abs(right)) };
+}
+
+// 在标准解处对声明的未知量求偏导（数值中心差分）
+function gradientRow(ast, env, variables) {
+  const row = [];
+  for (const name of variables) {
+    const x = env[name];
+    if (!Number.isFinite(x)) return null;
+    const h = Math.max(1, Math.abs(x)) * 1e-6;
+    let plus;
+    let minus;
+    try {
+      plus = evaluate(ast, { ...env, [name]: x + h });
+      minus = evaluate(ast, { ...env, [name]: x - h });
+    } catch {
+      return null;
+    }
+    if (!Number.isFinite(plus) || !Number.isFinite(minus)) return null;
+    row.push((plus - minus) / (2 * h));
+  }
+  return row;
+}
+
+// 把一行加到正交基里；返回是不是一个新的独立方向
+function addToBasis(basis, row) {
+  const norm = Math.hypot(...row);
+  if (!Number.isFinite(norm) || norm < 1e-12) return { independent: false };
+  const rest = row.map((value) => value / norm);
+  for (const base of basis) {
+    const dot = base.reduce((sum, value, index) => sum + value * rest[index], 0);
+    for (let index = 0; index < rest.length; index += 1) rest[index] -= dot * base[index];
+  }
+  const length = Math.hypot(...rest);
+  if (!Number.isFinite(length) || length < RANK_TOL) return { independent: false };
+  return { independent: true, vector: rest.map((value) => value / length) };
+}
+
+// 判一整道方程组题：学生声明的未知量 + 任意方程 + 数值
+export function judgeSystem(question, studentEquations = [], studentValues = {}, declaredSymbols = null) {
+  const pool = question.unknowns ?? [];
+  const poolSymbols = pool.map((item) => item.symbol);
+  const declared = (Array.isArray(declaredSymbols) ? declaredSymbols : poolSymbols).filter(
+    (symbol, index, list) => poolSymbols.includes(symbol) && list.indexOf(symbol) === index,
+  );
+
+  const given = givenEnv(question);
+  const standard = {};
+  for (const unknown of pool) {
+    const factor = unitInfo(unknown.unit)?.factor ?? 1;
+    standard[unknown.symbol] = Number(unknown.value) * factor;
+  }
+  const standardEnv = { ...given, ...standard };
+  const requiredCount = pool.length;
+
+  // 学生填的值：只有声明了的未知量才计分
+  const valueRows = pool.map((unknown) => {
+    const isDeclared = declared.includes(unknown.symbol);
     const text = String(studentValues[unknown.symbol] ?? '').trim();
-    const target = unitInfo(unknown.unit);
-    const expected = Number(unknown.value) * (target ? target.factor : 1);
-    const parsed = studentValueSI(text, unknown.unit);
-    const ok = parsed.ok && close(parsed.si, expected);
+    const factor = unitInfo(unknown.unit)?.factor ?? 1;
+    const expected = Number(unknown.value) * factor;
+    const parsed = isDeclared ? studentValueSI(text, unknown.unit) : null;
+    const ok = Boolean(parsed?.ok) && close(parsed.si, expected);
     return {
       symbol: unknown.symbol,
       label: unknown.label,
-      ok,
-      points: ok ? Number(unknown.points) || 0 : 0,
       value: text,
+      declared: isDeclared,
+      ok,
+      points: ok && isDeclared ? Number(unknown.points) || 0 : 0,
     };
   });
 
-  const score = [...equations, ...values].reduce((sum, item) => sum + item.points, 0);
-  const total =
-    (question.equations ?? []).reduce((sum, item) => sum + (Number(item.points) || 0), 0) +
-    (question.unknowns ?? []).reduce((sum, item) => sum + (Number(item.points) || 0), 0);
+  const studentEnv = { ...given };
+  for (const row of valueRows) {
+    if (!row.declared || !row.value) continue;
+    const unknown = pool.find((item) => item.symbol === row.symbol);
+    const parsed = studentValueSI(row.value, unknown?.unit);
+    if (parsed.ok) studentEnv[row.symbol] = parsed.si;
+  }
 
-  const allOk = [...equations, ...values].every((item) => item.ok);
-  const verdict = allOk ? 'correct' : score > 0 ? 'partial' : 'wrong';
+  const basis = [];
+  const equations = [];
+  let wrongCount = 0;
+  let redundantCount = 0;
 
-  return { verdict, score, total, equations, values };
+  studentEquations.forEach((row, index) => {
+    const formula = String(row.formula ?? '').trim();
+    const label = String(row.label ?? '').trim() || `方程 ${index + 1}`;
+    const entry = { label, formula, status: 'ok', ok: false, reason: '' };
+    if (!formula) {
+      entry.status = 'empty';
+      entry.reason = '方程是空的';
+      equations.push(entry);
+      return;
+    }
+
+    let ast;
+    try {
+      ast = parse(equationToExpression(formula));
+    } catch (error) {
+      entry.status = 'error';
+      entry.reason = `方程解析不了：${error.message}`;
+      wrongCount += 1;
+      equations.push(entry);
+      return;
+    }
+
+    const symbols = [...symbolsOf(ast)];
+    const foreign = symbols.filter((symbol) => !(symbol in given) && !declared.includes(symbol));
+    if (foreign.length) {
+      entry.status = 'error';
+      entry.reason = `${foreign.join('、')} 没有声明为未知量`;
+      wrongCount += 1;
+      equations.push(entry);
+      return;
+    }
+    if (!symbols.some((symbol) => declared.includes(symbol))) {
+      entry.status = 'error';
+      entry.reason = '方程里没有你声明的未知量';
+      wrongCount += 1;
+      equations.push(entry);
+      return;
+    }
+
+    const standardCheck = equationResidual(formula, standardEnv);
+    if (!standardCheck.ok) {
+      entry.status = 'error';
+      entry.reason = '有量没有值，代不进标准解';
+      wrongCount += 1;
+      equations.push(entry);
+      return;
+    }
+    if (Math.abs(standardCheck.residual) > EQUATION_TOL * standardCheck.scale) {
+      entry.status = 'wrong';
+      entry.reason = '这个方程在正确答案下不成立';
+      wrongCount += 1;
+      equations.push(entry);
+      return;
+    }
+
+    const gradient = gradientRow(ast, standardEnv, declared);
+    if (!gradient) {
+      entry.status = 'error';
+      entry.reason = '算不出这个方程对未知量的影响';
+      wrongCount += 1;
+      equations.push(entry);
+      return;
+    }
+    const pushed = addToBasis(basis, gradient);
+    if (!pushed.independent) {
+      entry.status = 'redundant';
+      entry.reason = '和前面的方程重复（线性相关），多余';
+      redundantCount += 1;
+      equations.push(entry);
+      return;
+    }
+    basis.push(pushed.vector);
+
+    const selfCheck = equationResidual(formula, studentEnv);
+    if (!selfCheck.ok) {
+      entry.status = 'inconsistent';
+      entry.reason = '你填的数还没齐，代不进去';
+      equations.push(entry);
+      return;
+    }
+    if (Math.abs(selfCheck.residual) > SELF_TOL * selfCheck.scale) {
+      entry.status = 'inconsistent';
+      entry.reason = '方程列对了，但代你的数不成立（算术或单位问题）';
+      equations.push(entry);
+      return;
+    }
+
+    entry.ok = true;
+    entry.reason = '方程正确，和前面的方程独立';
+    equations.push(entry);
+  });
+
+  const rank = Math.min(basis.length, requiredCount);
+  const coverage = requiredCount ? rank / requiredCount : 0;
+  const equationTotal = (question.equations ?? []).reduce(
+    (sum, item) => sum + (Number(item.points) || 0),
+    0,
+  );
+  const valueTotal = pool.reduce((sum, item) => sum + (Number(item.points) || 0), 0);
+  const badCount = wrongCount + redundantCount;
+  const penaltyUnit = requiredCount ? equationTotal / requiredCount : 0;
+  const equationScore = Math.max(0, equationTotal * coverage - badCount * penaltyUnit);
+  const valueScore = valueRows.reduce((sum, item) => sum + item.points, 0);
+  const score = Math.round((equationScore + valueScore) * 10) / 10;
+  const total = equationTotal + valueTotal;
+
+  const allValuesOk = valueRows.every((item) => item.ok);
+  const correct =
+    requiredCount > 0 &&
+    declared.length === requiredCount &&
+    allValuesOk &&
+    rank >= requiredCount &&
+    badCount === 0;
+
+  const round1 = (value) => Math.round(value * 10) / 10;
+  const summary = [`方程覆盖 ${rank}/${requiredCount}（${round1(equationScore)}/${equationTotal} 分）`];
+  if (badCount) summary.push(`错误或多余 ${badCount} 条，扣 ${round1(badCount * penaltyUnit)} 分`);
+  summary.push(`未知量 ${valueRows.filter((item) => item.ok).length}/${requiredCount} 正确`);
+
+  return {
+    verdict: correct ? 'correct' : score > 0 ? 'partial' : 'wrong',
+    score,
+    total,
+    rank,
+    requiredRank: requiredCount,
+    declared,
+    equations,
+    values: valueRows,
+    equationScore: round1(equationScore),
+    valueScore,
+    equationTotal,
+    valueTotal,
+    penalty: round1(badCount * penaltyUnit),
+    reason: `${summary.join('；')}。`,
+  };
 }

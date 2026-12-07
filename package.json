@@ -6,6 +6,7 @@
   "description": "公式 / 答案批改 MVP（纯前端 + 自写解析器）",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "audit": "node tools/judge-audit.mjs"
   }
 }

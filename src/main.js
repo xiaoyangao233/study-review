@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 import { loadState, saveState } from './store.js';
 import { h } from './ui/dom.js';
-import { renderPractice } from './ui/practice.js';
+import { renderPractice, startWrongOnly } from './ui/practice.js';
 import { renderLibrary } from './ui/library.js';
 import { renderStats } from './ui/stats.js';
 
@@ -24,6 +24,7 @@ const nav = document.getElementById('tabs');
 const ctx = {
   state,
   root: view,
+  startWrongOnly,
   save() {
     saveState(state);
   },

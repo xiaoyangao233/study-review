@@ -76,8 +76,9 @@ img { max-width: 100%; border-radius: 12px; border: 1px solid var(--line); }
 <li>纯前端，零构建：HTML + CSS + 原生 ES 模块</li>
 <li>双击 <code>run.bat</code> 就能用，离线可用（KaTeX 已放进 <code>vendor/</code>）</li>
 <li>题库存在浏览器 <code>localStorage</code>，可导入 / 导出 JSON</li>
-<li>现在支持三种题：公式填空（判等价）、数值题（比数值）、选择题</li>
-<li>学习向：关键代码都有中文注释，配套 <a href="docs/learning-path.html">学习路线</a>、<a href="docs/change-guide.html">改动指南</a>（<a href="docs/learning-path.md">Markdown 源文件</a>）和 12 道练习题</li>
+<li>题型：公式填空、数值、选择、分步、目标驱动（工具 + 位置）、方程组（任何题可切换）</li>
+<li>学习向：关键代码都有中文注释，配套 <a href="docs/learning-path.html">学习路线</a>、<a href="docs/change-guide.html">改动指南</a>、<a href="docs/architecture.md">架构约定</a></li>
+<li>会话记录与交接：<a href="SESSION.md">SESSION.md</a></li>
 </ul>
 <hr>
 <h2>30 秒跑起来</h2>
@@ -205,6 +206,7 @@ img { max-width: 100%; border-radius: 12px; border: 1px solid var(--line); }
 ├─ .prettierrc             格式化规则；.prettierignore 排除生成文件
 ├─ .editorconfig           缩进/换行约定（.bat 强制 CRLF）
 ├─ .vscode/                推荐插件 + 保存自动格式化
+├─ SESSION.md              会话记录与交接（决策、坑、未决问题）
 │
 ├─ src/
 │  ├─ main.js              入口：hash 路由（#practice / #library / #stats）
@@ -249,6 +251,7 @@ img { max-width: 100%; border-radius: 12px; border: 1px solid var(--line); }
 │  ├─ learning-path.html   上面这份文档的网页版（双击可看）
 │  ├─ change-guide.md      ★ 想改功能时查的表：需求 → 文件 → 函数
 │  ├─ change-guide.html    上面这份的网页版
+│  ├─ architecture.md      ★ 模块边界硬规则（测试会检查）
 │  ├─ ideas.md             想法记录（AI 生成题图 + 截线放置等）
 │  └─ screenshot-system.png README 里的截图（方程组模式）
 ├─ tools/build-docs.ps1    md → html（改了文档跑一下，需要 Node）

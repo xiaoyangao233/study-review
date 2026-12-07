@@ -4,7 +4,6 @@
 // ---------------------------------------------------------------------------
 import { h, mathNode } from './dom.js';
 import { statsFor } from '../store.js';
-import { startWrongOnly } from './practice.js';
 
 export function renderStats(root, ctx) {
   root.textContent = '';
@@ -160,7 +159,7 @@ function wrongList(stats, ctx) {
   const actions = h(
     'div',
     { class: 'actions' },
-    h('button', { class: 'btn btn-primary', onClick: () => startWrongOnly(ctx) }, '开始练错题'),
+    h('button', { class: 'btn btn-primary', onClick: () => ctx.startWrongOnly?.() }, '开始练错题'),
     h(
       'button',
       {

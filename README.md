@@ -9,8 +9,9 @@
 - 纯前端，零构建：HTML + CSS + 原生 ES 模块
 - 双击 `run.bat` 就能用，离线可用（KaTeX 已放进 `vendor/`）
 - 题库存在浏览器 `localStorage`，可导入 / 导出 JSON
-- 现在支持三种题：公式填空（判等价）、数值题（比数值）、选择题
-- 学习向：关键代码都有中文注释，配套 [学习路线](docs/learning-path.html)、[改动指南](docs/change-guide.html)（[Markdown 源文件](docs/learning-path.md)）和 12 道练习题
+- 题型：公式填空、数值、选择、分步、目标驱动（工具 + 位置）、方程组（任何题可切换）
+- 学习向：关键代码都有中文注释，配套 [学习路线](docs/learning-path.html)、[改动指南](docs/change-guide.html)、[架构约定](docs/architecture.md)
+- 会话记录与交接：[SESSION.md](SESSION.md)
 
 ---
 
@@ -103,6 +104,7 @@ StudyReview/
 ├─ .prettierrc             格式化规则；.prettierignore 排除生成文件
 ├─ .editorconfig           缩进/换行约定（.bat 强制 CRLF）
 ├─ .vscode/                推荐插件 + 保存自动格式化
+├─ SESSION.md              会话记录与交接（决策、坑、未决问题）
 │
 ├─ src/
 │  ├─ main.js              入口：hash 路由（#practice / #library / #stats）
@@ -147,6 +149,7 @@ StudyReview/
 │  ├─ learning-path.html   上面这份文档的网页版（双击可看）
 │  ├─ change-guide.md      ★ 想改功能时查的表：需求 → 文件 → 函数
 │  ├─ change-guide.html    上面这份的网页版
+│  ├─ architecture.md      ★ 模块边界硬规则（测试会检查）
 │  ├─ ideas.md             想法记录（AI 生成题图 + 截线放置等）
 │  └─ screenshot-system.png README 里的截图（方程组模式）
 ├─ tools/build-docs.ps1    md → html（改了文档跑一下，需要 Node）

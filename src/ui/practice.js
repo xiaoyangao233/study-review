@@ -6,7 +6,14 @@
 // ---------------------------------------------------------------------------
 import { h, mathNode, badge, parseSymbols, renderMath, toast } from './dom.js';
 import { judgeQuestion } from '../core/judge.js';
-import { judgeTargetStep, judgeSystem, givenEnv, studentValueSI, DIAGNOSIS_TEXT } from '../core/target.js';
+import {
+  judgeTargetStep,
+  judgeSystem,
+  givenEnv,
+  studentValueSI,
+  splitEquation,
+  DIAGNOSIS_TEXT,
+} from '../core/target.js';
 import { TOOL_GROUPS, TOOLS, deriveSymbol } from '../core/tools.js';
 import { parse } from '../core/parser.js';
 import { tex } from '../core/latex.js';
@@ -838,15 +845,16 @@ function mathEquationNode(text) {
     wrap.textContent = '（空）';
     return wrap;
   }
-  const index = raw.indexOf('=');
-  if (index === -1) {
-    wrap.append(mathNode(raw));
+  // 用 splitEquation 而不是 indexOf('=')：全角 ＝ 也要能拆开排版
+  const { lhs, rhs } = splitEquation(raw);
+  if (!lhs) {
+    wrap.append(mathNode(rhs));
     return wrap;
   }
   wrap.append(
-    mathNode(raw.slice(0, index)),
+    mathNode(lhs),
     h('span', { class: 'eq-sign' }, '='),
-    mathNode(raw.slice(index + 1)),
+    mathNode(rhs),
   );
   return wrap;
 }
@@ -964,14 +972,12 @@ function targetArea(ctx, question) {
       preview.append(h('span', { class: 'muted' }, '提交前这里会显示排版效果'));
       return;
     }
-    const index = raw.indexOf('=');
     try {
-      if (index === -1) {
-        renderMath(preview, tex(parse(raw)), false);
+      const { lhs, rhs } = splitEquation(raw);
+      if (!lhs) {
+        renderMath(preview, tex(parse(rhs)), false);
       } else {
-        const left = tex(parse(raw.slice(0, index)));
-        const right = tex(parse(raw.slice(index + 1)));
-        renderMath(preview, `${left} = ${right}`, false);
+        renderMath(preview, `${tex(parse(lhs))} = ${tex(parse(rhs))}`, false);
       }
     } catch (error) {
       preview.append(h('span', { class: 'preview-error' }, error.message));
@@ -1123,10 +1129,11 @@ function targetArea(ctx, question) {
       let detail;
       if (attempt.unknown) detail = '这一步没有得分';
       else if (session.targetShowDiagnosis) {
-        detail =
-          attempt.result.diagnosis === 'formula' && attempt.result.formulaReason
-            ? attempt.result.formulaReason
-            : (DIAGNOSIS_TEXT[attempt.result.diagnosis] ?? '');
+        const { diagnosis, formulaReason, valueReason, priorMismatch } = attempt.result;
+        if (diagnosis === 'formula' && formulaReason) detail = formulaReason;
+        else if (diagnosis === 'value-format' && valueReason) detail = valueReason;
+        else detail = DIAGNOSIS_TEXT[diagnosis] ?? '';
+        if (priorMismatch) detail += '注意：这个数和你前面填的值对不上，前面某步可能算错了。';
       } else detail = `+${earned} 分`;
 
       list.append(

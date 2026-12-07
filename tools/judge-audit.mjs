@@ -244,8 +244,14 @@ probe(
   () => runTarget(target, withStep('A_1', { formula: 'A_1 = q*l/(2*sigma_allow)' })),
   '数学上和标答等价；但符号集是 q,l,sigma_allow，不是 F_N1,sigma_allow',
 );
-probe('等号用全角 ＝', () => runTarget(target, withStep('F_N1', { formula: 'F_N1 ＝ q*l/2' })));
-probe('用 30° 写角度', () => runTarget(target, withStep('F_N2', { formula: 'F_N2 = F_N1/sin(30°)' })));
+test('全角等号（目标题）', { verdict: 'correct', score: 40 }, () =>
+  runTarget(target, withStep('F_N1', { formula: 'F_N1 ＝ q*l/2' })),
+);
+probe(
+  '用 30° 写角度',
+  () => runTarget(target, withStep('F_N2', { formula: 'F_N2 = F_N1/sin(30°)' })),
+  '° 现在能解析成 30*pi/180，但符号集仍缺 alpha，要等数值兜底策略',
+);
 probe('用 pi/6 写角度', () => runTarget(target, withStep('F_N2', { formula: 'F_N2 = F_N1/sin(pi/6)' })));
 probe('漏写下标的 FN1', () => runTarget(target, withStep('F_N1', { formula: 'FN1 = q*l/2' })));
 
@@ -262,8 +268,11 @@ probe('第一步数填错 100、第二步跟着错（链条）', () =>
     { symbol: 'A_1', formula: 'A_1 = F_N1/sigma_allow', value: '588 mm^2' },
     { symbol: 'A_2', formula: 'A_2 = F_N2/sigma_allow', value: '1176 mm^2' },
   ]));
-probe('第一步数填错 100、第二步却填对的 600（自相矛盾）', () =>
-  runTarget(target, withStep('F_N1', { value: '100 kN' })));
+probe(
+  '第一步数填错 100、第二步却填对的 600（和前面不一致）',
+  () => runTarget(target, withStep('F_N1', { value: '100 kN' })),
+  '这一步判对（10 分），只额外提示“和你前面填的值对不上”；不再说“错在这一步”',
+);
 test('只填第一步', { verdict: 'partial', score: 10 }, () => runTarget(target, TARGET_BASE.slice(0, 1)));
 test('符号写错（beta）', { verdict: 'partial', score: 30 }, () =>
   runTarget(target, withStep('F_N2', { formula: 'F_N2 = F_N1/sin(beta)' })),
@@ -343,7 +352,9 @@ probe('改对 B 点取矩（同样正确，但题目没列 B）', () =>
 probe('多余方程（不加分也不扣分）', () =>
   runSystem(system, [...SYS_ROWS, ['vertical', 'none', 'F_A = F*(l-a)/l']], SYS_VALUES));
 probe('方程顺序颠倒（先写竖向、后写取矩）', () => runSystem(system, [SYS_ROWS[1], SYS_ROWS[0]], SYS_VALUES));
-probe('等号用全角 ＝', () => runSystem(system, [['moment', 'A', 'F_B*l ＝ F*a'], SYS_ROWS[1]], SYS_VALUES));
+test('方程用全角等号', { verdict: 'correct', score: 40 }, () =>
+  runSystem(system, [['moment', 'A', 'F_B*l ＝ F*a'], SYS_ROWS[1]], SYS_VALUES),
+);
 
 test('方程写错（F_A - F_B - F = 0）', { verdict: 'partial', score: 30 }, () =>
   runSystem(system, [SYS_ROWS[0], ['vertical', 'none', 'F_A - F_B - F = 0']], SYS_VALUES),

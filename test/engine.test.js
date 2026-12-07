@@ -25,6 +25,12 @@ test('text: 全角/乘号/上标会被归一化', () => {
   assert.equal(stripEquation('N/A'), 'N/A');
 });
 
+test('text: 角度符号 ° 转成弧度', () => {
+  assert.equal(normalizeText('30°'), '30*pi/180');
+  assert.ok(Math.abs(value('sin(30°)') - 0.5) < 1e-12);
+  assert.ok(Math.abs(value('sin(30*pi/180)') - 0.5) < 1e-12);
+});
+
 test('tokenizer: 数字、符号、下标、希腊字母', () => {
   const types = tokenize('N*l/(E*A)').map((token) => token.type);
   assert.deepEqual(types, ['ident', 'op', 'ident', 'op', 'lparen', 'ident', 'op', 'ident', 'rparen', 'eof']);

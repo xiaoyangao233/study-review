@@ -116,6 +116,48 @@ test('target: 等号左边写错不算对', () => {
   assert.match(result.formulaReason, /左边应该是 F_N1/);
 });
 
+test('target: 全角等号也能拆成左右两边', () => {
+  const result = judgeTargetStep({
+    question,
+    target: bySymbol('F_N1'),
+    studentFormula: 'F_N1 ＝ q*l/2',
+    studentValue: '300 kN',
+    studentEnv: givenEnv(question),
+  });
+  assert.equal(result.formulaOk, true);
+  assert.equal(result.diagnosis, 'correct');
+  assert.equal(result.points, 10);
+});
+
+test('target: 数值单位不认识时，把具体原因带出来', () => {
+  const result = judgeTargetStep({
+    question,
+    target: bySymbol('F_N1'),
+    studentFormula: 'F_N1 = q*l/2',
+    studentValue: '300 kNN',
+    studentEnv: givenEnv(question),
+  });
+  assert.equal(result.diagnosis, 'value-format');
+  assert.match(result.valueReason, /不认识单位/);
+  assert.equal(result.points, 5);
+});
+
+test('target: 前面填错但这步和标准答案一致，判对而不是“错在这一步”', () => {
+  const env = { ...givenEnv(question), F_N1: 100e3 };
+  const result = judgeTargetStep({
+    question,
+    target: bySymbol('A_1'),
+    studentFormula: 'A_1 = F_N1/sigma_allow',
+    studentValue: '1765 mm^2',
+    studentEnv: env,
+  });
+  assert.equal(result.valueOk, true);
+  assert.equal(result.selfConsistent, false);
+  assert.equal(result.priorMismatch, true);
+  assert.equal(result.diagnosis, 'correct');
+  assert.equal(result.points, 10);
+});
+
 test('store: 目标题能通过 sanitize', () => {
   const cleaned = sanitizeQuestion({ ...question, prompt: '测试题', subject: '理论力学' });
   assert.ok(cleaned);

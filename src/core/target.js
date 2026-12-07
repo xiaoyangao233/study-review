@@ -14,6 +14,7 @@ import { parse } from './parser.js';
 import { evaluate } from './evaluate.js';
 import { judgeFormula } from './judge.js';
 import { symbolsOf } from './ast.js';
+import { normalizeText } from './text.js';
 import { parseQuantity, unitInfo } from './units.js';
 
 const REL_TOL = 0.005; // 工程计算默认 0.5%
@@ -68,8 +69,9 @@ export function studentValueSI(text, targetUnit) {
 }
 
 // 把 "F_A = q*l/2" 拆成左右两边；没有等号时左边为空（判错，要求写完整公式）
+// 先做字符归一化：中文输入法的全角 ＝、× 和全角数字都要认，和公式题保持一致。
 export function splitEquation(text) {
-  const raw = String(text ?? '').trim();
+  const raw = normalizeText(String(text ?? ''));
   const index = raw.indexOf('=');
   if (index === -1) return { lhs: '', rhs: raw };
   return { lhs: raw.slice(0, index).trim(), rhs: raw.slice(index + 1).trim() };
@@ -109,15 +111,19 @@ export function judgeTargetStep({ question, target, studentFormula, studentValue
 
   const value = studentValueSI(studentValue, target.unit);
   const actualSI = value.ok ? value.si : Number.NaN;
+  const valueReason = value.ok ? '' : (value.reason ?? '数值看不懂');
 
   const selfConsistent = formulaOk && close(actualSI, expectedStudent);
   const valueOk = formulaOk && close(actualSI, expectedStandard);
 
+  // 数值和标准答案一致就是对的。此时如果和学生自己的前序结果对不上，
+  // 记一个 priorMismatch 给界面提示「前面某步可能算错了」，但不扣分、也不说这步错。
+  const priorMismatch = Boolean(formulaOk && value.ok && valueOk && !selfConsistent);
+
   let diagnosis = 'correct';
   if (!formulaOk) diagnosis = 'formula';
   else if (!value.ok) diagnosis = 'value-format';
-  else if (!selfConsistent) diagnosis = 'arithmetic';
-  else if (!valueOk) diagnosis = 'chain';
+  else if (!valueOk) diagnosis = selfConsistent ? 'chain' : 'arithmetic';
 
   const points =
     (formulaOk ? Number(target.points?.formula) || 0 : 0) + (valueOk ? Number(target.points?.value) || 0 : 0);
@@ -126,10 +132,12 @@ export function judgeTargetStep({ question, target, studentFormula, studentValue
     formulaOk,
     valueOk,
     selfConsistent,
+    priorMismatch,
     diagnosis,
     points,
     formulaResult,
     formulaReason,
+    valueReason,
     expectedStudent,
     expectedStandard,
     actualSI,
@@ -176,7 +184,7 @@ function makeRng(seed) {
 
 // 方程 → 表达式（等号右边移到左边）
 export function equationToExpression(text) {
-  const raw = String(text ?? '').trim();
+  const raw = normalizeText(String(text ?? ''));
   const index = raw.indexOf('=');
   if (index === -1) return raw;
   return `(${raw.slice(0, index)}) - (${raw.slice(index + 1)})`;

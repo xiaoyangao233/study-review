@@ -158,6 +158,29 @@ test('target: 前面填错但这步和标准答案一致，判对而不是“错
   assert.equal(result.points, 10);
 });
 
+test('store: 同一位置的「总面积」和「单根面积」可以并存', () => {
+  const cleaned = sanitizeQuestion({
+    ...question,
+    targets: [
+      ...question.targets,
+      {
+        tool: 'singleAngleArea',
+        location: '1',
+        symbol: 'A_11',
+        formula: 'A_1/2',
+        unit: 'mm^2',
+        points: { formula: 5, value: 5 },
+      },
+    ],
+  });
+  assert.equal(cleaned.targets.length, 5);
+  const total = cleaned.targets.find((target) => target.symbol === 'A_1');
+  const single = cleaned.targets.find((target) => target.symbol === 'A_11');
+  assert.equal(total.id, 'requiredArea:1');
+  assert.equal(single.id, 'singleAngleArea:1');
+  assert.notEqual(total.id, single.id);
+});
+
 test('store: 目标题能通过 sanitize', () => {
   const cleaned = sanitizeQuestion({ ...question, prompt: '测试题', subject: '理论力学' });
   assert.ok(cleaned);

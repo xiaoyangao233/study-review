@@ -910,6 +910,13 @@ function targetArea(ctx, question) {
   if (!session.targetLocation) session.targetLocation = question.locations[0]?.id ?? '';
   if (!session.targetTool) session.targetTool = TOOL_GROUPS[0]?.tools?.[0]?.id ?? 'axialForce';
 
+  // 符号以题目为准：同一个「工具 + 位置」可能对应 A_1，也可能是 A_11。
+  // deriveSymbol 只在题目没列这个工具时兜底。
+  const activeTarget = question.targets.find(
+    (item) => item.id === `${session.targetTool}:${session.targetLocation}`,
+  );
+  const activeSymbol = activeTarget?.symbol ?? deriveSymbol(session.targetTool, session.targetLocation);
+
   const wrap = h('div', { class: 'target-area' });
 
   const toolSelect = h(
@@ -959,7 +966,7 @@ function targetArea(ctx, question) {
       h(
         'span',
         { class: 'target-symbol-note' },
-        `符号 ${deriveSymbol(session.targetTool, session.targetLocation)}`,
+        `符号 ${activeSymbol}`,
       ),
     ),
   );
@@ -990,7 +997,7 @@ function targetArea(ctx, question) {
     value: session.targetFormula,
     autocomplete: 'off',
     spellcheck: 'false',
-    placeholder: `完整等式，例如 ${deriveSymbol(session.targetTool, session.targetLocation)} = q*l/2`,
+    placeholder: `完整等式，例如 ${activeSymbol} = q*l/2`,
     disabled: session.targetGraded,
     onInput: (event) => {
       session.targetFormula = event.target.value;
@@ -1052,7 +1059,7 @@ function targetArea(ctx, question) {
     h(
       'p',
       { class: 'answer-tip' },
-      `公式要写成 ${deriveSymbol(session.targetTool, session.targetLocation)} = …… 的完整形式（等号左边是你求的量）。`,
+      `公式要写成 ${activeSymbol} = …… 的完整形式（等号左边是你求的量）。`,
     ),
     h(
       'div',

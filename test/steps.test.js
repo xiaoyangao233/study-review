@@ -89,6 +89,13 @@ test('judge: 全空判不了，而不是判错', () => {
   assert.equal(result.score, 0);
 });
 
+test('units: 单位长度扭转角 rad/m、°/m', () => {
+  assert.equal(unitInfo('rad/m').dim, 'anglePerLength');
+  assert.equal(judgeQuantity({ answer: '0.01', unit: 'rad/m' }, '0.01 rad/m').verdict, 'correct');
+  assert.equal(judgeQuantity({ answer: '1', unit: '°/m' }, '0.01745 rad/m').verdict, 'correct');
+  assert.match(judgeQuantity({ answer: '0.01', unit: 'rad/m' }, '0.01 rad').reason, /单位类型不对/);
+});
+
 test('store: 多步题能通过 sanitize（导入 JSON 用）', () => {
   const cleaned = sanitizeQuestion({ ...question, prompt: '测试题', subject: '理论力学' });
   assert.ok(cleaned);

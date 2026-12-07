@@ -278,42 +278,37 @@ test('符号写错（beta）', { verdict: 'partial', score: 30 }, () =>
   runTarget(target, withStep('F_N2', { formula: 'F_N2 = F_N1/sin(beta)' })),
 );
 
-probe(
-  '同一「面积 + 杆 1」再加一个「单根面积 A_11」目标',
-  () => {
-    const raw = {
-      ...targetRaw,
-      targets: [
-        ...targetRaw.targets,
-        {
-          tool: 'area',
-          location: '1',
-          symbol: 'A_11',
-          formula: 'A_1/2',
-          unit: 'mm^2',
-          points: { formula: 5, value: 5 },
-        },
-      ],
-    };
-    const q = sanitizeQuestion(raw);
-    // practice.js 里是 targets.find(t => t.id === `${tool}:${location}`)，只会命中第一个
-    const picked = q.targets.find((item) => item.id === 'area:1');
-    const result = judgeTargetStep({
-      question: q,
-      target: picked,
-      studentFormula: 'A_11 = A_1/2',
-      studentValue: '883 mm^2',
-      studentEnv: givenEnv(q),
-    });
-    return {
-      verdict: result.formulaOk && result.valueOk ? 'correct' : 'wrong',
-      score: result.points,
-      total: 10,
-      steps: [{ symbol: 'A_11', ...result }],
-    };
-  },
-  '题库里两个目标都留下了（id 都是 area:1），但界面永远只拿到 A_1，A_11 写什么都判错',
-);
+test('同一位置：总面积 A_1 和单根面积 A_11 并存', { verdict: 'correct', score: 10 }, () => {
+  const raw = {
+    ...targetRaw,
+    targets: [
+      ...targetRaw.targets,
+      {
+        tool: 'singleAngleArea',
+        location: '1',
+        symbol: 'A_11',
+        formula: 'A_1/2',
+        unit: 'mm^2',
+        points: { formula: 5, value: 5 },
+      },
+    ],
+  };
+  const q = sanitizeQuestion(raw);
+  const picked = q.targets.find((item) => item.id === 'singleAngleArea:1');
+  const result = judgeTargetStep({
+    question: q,
+    target: picked,
+    studentFormula: 'A_11 = A_1/2',
+    studentValue: '883 mm^2',
+    studentEnv: givenEnv(q),
+  });
+  return {
+    verdict: result.formulaOk && result.valueOk ? 'correct' : 'wrong',
+    score: result.points,
+    total: 10,
+    steps: [{ symbol: 'A_11', ...result }],
+  };
+});
 
 // ==== C. 方程组题：简支梁-方程组 =============================================
 const { question: system } = loadQuestion('简支梁-方程组.json');

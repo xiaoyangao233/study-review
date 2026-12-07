@@ -51,6 +51,9 @@ const UNITS = {
   // 角度
   rad: ['angle', 1],
   '°': ['angle', Math.PI / 180],
+  // 单位长度扭转角（刚度条件）
+  'rad/m': ['anglePerLength', 1],
+  '°/m': ['anglePerLength', Math.PI / 180],
 };
 
 export const DIM_NAMES = {
@@ -63,6 +66,7 @@ export const DIM_NAMES = {
   volume: '体积',
   inertia: '惯性矩',
   angle: '角度',
+  anglePerLength: '单位长度转角',
 };
 
 // 把各种写法归一：N·m / N*m / N×m 都算 N*m；mm2 当成 mm^2

@@ -37,7 +37,7 @@
           "points": { "formula": 5, "value": 5 }
         },
         {
-          "tool": "area",
+          "tool": "requiredArea",
           "location": "1",
           "symbol": "A_1",
           "formula": "F_N1/sigma_allow",
@@ -45,7 +45,7 @@
           "points": { "formula": 5, "value": 5 }
         },
         {
-          "tool": "area",
+          "tool": "requiredArea",
           "location": "2",
           "symbol": "A_2",
           "formula": "F_N2/sigma_allow",

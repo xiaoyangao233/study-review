@@ -376,8 +376,26 @@ function addToBasis(basis, row) {
 }
 
 // 判一整道方程组题：学生声明的未知量 + 任意方程 + 数值
-export function judgeSystem(question, studentEquations = [], studentValues = {}, declaredSymbols = null) {
-  const pool = question.unknowns ?? [];
+// poolOverride 可选：由计算题层传进来的「量池」{symbol,label,unit,points,valueSI}；
+// 不传就用题目自己的 unknowns（兼容旧题）。
+export function judgeSystem(
+  question,
+  studentEquations = [],
+  studentValues = {},
+  declaredSymbols = null,
+  poolOverride = null,
+) {
+  const source =
+    Array.isArray(poolOverride) && poolOverride.length
+      ? poolOverride
+      : (question.unknowns ?? []).map((unknown) => ({
+          symbol: unknown.symbol,
+          label: unknown.label,
+          unit: unknown.unit,
+          points: Number(unknown.points) || 0,
+          valueSI: Number(unknown.value) * (unitInfo(unknown.unit)?.factor ?? 1),
+        }));
+  const pool = source.filter((item) => item && item.symbol && Number.isFinite(item.valueSI));
   const poolSymbols = pool.map((item) => item.symbol);
   const declared = (Array.isArray(declaredSymbols) ? declaredSymbols : poolSymbols).filter(
     (symbol, index, list) => poolSymbols.includes(symbol) && list.indexOf(symbol) === index,
@@ -385,36 +403,31 @@ export function judgeSystem(question, studentEquations = [], studentValues = {},
 
   const given = givenEnv(question);
   const standard = {};
-  for (const unknown of pool) {
-    const factor = unitInfo(unknown.unit)?.factor ?? 1;
-    standard[unknown.symbol] = Number(unknown.value) * factor;
-  }
+  for (const item of pool) standard[item.symbol] = item.valueSI;
   const standardEnv = { ...given, ...standard };
   const requiredCount = pool.length;
 
   // 学生填的值：只有声明了的未知量才计分
-  const valueRows = pool.map((unknown) => {
-    const isDeclared = declared.includes(unknown.symbol);
-    const text = String(studentValues[unknown.symbol] ?? '').trim();
-    const factor = unitInfo(unknown.unit)?.factor ?? 1;
-    const expected = Number(unknown.value) * factor;
-    const parsed = isDeclared ? studentValueSI(text, unknown.unit) : null;
-    const ok = Boolean(parsed?.ok) && close(parsed.si, expected);
+  const valueRows = pool.map((item) => {
+    const isDeclared = declared.includes(item.symbol);
+    const text = String(studentValues[item.symbol] ?? '').trim();
+    const parsed = isDeclared ? studentValueSI(text, item.unit) : null;
+    const ok = Boolean(parsed?.ok) && close(parsed.si, item.valueSI);
     return {
-      symbol: unknown.symbol,
-      label: unknown.label,
+      symbol: item.symbol,
+      label: item.label,
       value: text,
       declared: isDeclared,
       ok,
-      points: ok && isDeclared ? Number(unknown.points) || 0 : 0,
+      points: ok && isDeclared ? Number(item.points) || 0 : 0,
     };
   });
 
   const studentEnv = { ...given };
   for (const row of valueRows) {
     if (!row.declared || !row.value) continue;
-    const unknown = pool.find((item) => item.symbol === row.symbol);
-    const parsed = studentValueSI(row.value, unknown?.unit);
+    const item = pool.find((entry) => entry.symbol === row.symbol);
+    const parsed = studentValueSI(row.value, item?.unit);
     if (parsed.ok) studentEnv[row.symbol] = parsed.si;
   }
 

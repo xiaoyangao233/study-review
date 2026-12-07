@@ -264,14 +264,19 @@ src/store.js         数据：题库和记录存进 localStorage
 <td>工具名、符号、量纲要和单位表对得上</td>
 </tr>
 <tr>
-<td>改目标驱动判分</td>
+<td>改计算题的分步流程 / 计分</td>
+<td><code>core/calculation.js</code>、<code>ui/practice.js</code> 的 <code>calculationArea</code>；题目 JSON 的 <code>targets</code> / <code>unknowns</code> / <code>equations</code></td>
+<td>规则见 <a href="calculation.md">calculation.md</a></td>
+</tr>
+<tr>
+<td>改公式步判分</td>
 <td><code>core/target.js</code> 的 <code>judgeTargetStep</code>；题目 JSON 的 <code>given</code> / <code>targets</code></td>
 <td>公式分和数值分是分开算的</td>
 </tr>
 <tr>
-<td>改方程组判分</td>
+<td>改方程组步判分</td>
 <td><code>core/target.js</code> 的 <code>judgeSystem</code>；题目 JSON 的 <code>unknowns</code> / <code>equations</code></td>
-<td>学生声明未知量 + 任意方程；规则见 <a href="system.md">system.md</a></td>
+<td>残差 + 秩 + 自洽，规则见 <a href="system.md">system.md</a></td>
 </tr>
 <tr>
 <td>加一个新希腊字母</td>

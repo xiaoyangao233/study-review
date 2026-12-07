@@ -16,6 +16,7 @@ import {
   DIAGNOSIS_TEXT,
 } from '../core/target.js';
 import { TOOL_GROUPS, TOOLS, deriveSymbol } from '../core/tools.js';
+import { calculationQuantities, summarizeCalculation } from '../core/calculation.js';
 import { parse } from '../core/parser.js';
 import { symbolsOf } from '../core/ast.js';
 import { tex } from '../core/latex.js';
@@ -33,26 +34,22 @@ const session = {
   input: '',
   picked: -1,
   multiAnswers: [],
+  // 计算题：已提交的步骤 + 当前这一步的方式（'' / formula / system）
+  calcSteps: [],
+  stepMode: '',
+  calcRecorded: false,
+  // 公式步草稿
   targetTool: '',
   targetLocation: '',
   targetFormula: '',
   targetValue: '',
-  targetAttempts: [],
-  targetPending: [],
-  targetGraded: false,
-  targetShowDiagnosis: false,
-  targetRecorded: false,
-  questionMode: '',
+  // 方程组步草稿
   systemRows: [],
   systemDraftType: '',
   systemDraftLocation: '',
   systemDraftFormula: '',
-  systemDeclared: [],
-  systemDeclaredInit: false,
+  systemUnknownRows: [],
   systemValues: {},
-  systemGraded: false,
-  systemResult: null,
-  systemRecorded: false,
   result: null,
   revealed: false,
   answered: 0,
@@ -80,22 +77,18 @@ function resetQuestionState() {
   session.input = '';
   session.picked = -1;
   session.multiAnswers = [];
+  session.calcSteps = [];
+  session.stepMode = '';
+  session.calcRecorded = false;
   session.targetFormula = '';
   session.targetValue = '';
-  session.targetAttempts = [];
-  session.targetPending = [];
-  session.targetGraded = false;
   session.targetLocation = '';
-  session.targetRecorded = false;
-  session.questionMode = '';
   session.systemRows = [];
   session.systemDraftFormula = '';
-  session.systemDeclared = [];
-  session.systemDeclaredInit = false;
+  session.systemDraftType = '';
+  session.systemDraftLocation = '';
+  session.systemUnknownRows = [];
   session.systemValues = {};
-  session.systemGraded = false;
-  session.systemResult = null;
-  session.systemRecorded = false;
   session.result = null;
   session.revealed = false;
 }
@@ -178,8 +171,7 @@ function submit(ctx) {
 
 function next(ctx) {
   const question = currentQuestion(ctx.state);
-  const { stepMode, systemMode } = availableModes(question);
-  if (!stepMode && !systemMode && !session.revealed) return;
+  if (!isCalculation(question) && !session.revealed) return;
   session.index += 1;
   resetQuestionState();
   if (session.index >= session.queue.length) session.finished = true;
@@ -376,10 +368,6 @@ function questionCard(ctx) {
     );
   }
 
-  const { stepMode, systemMode } = availableModes(question);
-  const mode = currentMode(question);
-  if (stepMode && systemMode) card.append(modeSwitch(ctx, question, mode));
-
   if (question.type !== 'choice' && question.type !== 'multi' && question.lhs) {
     card.append(
       h(
@@ -392,65 +380,19 @@ function questionCard(ctx) {
     );
   }
 
-  if (question.type === 'choice')
+  if (question.type === 'choice') {
     card.append(choiceList(question, { disabled: session.revealed, review: null }));
-  else if (question.type === 'multi') card.append(multiStepList(ctx, question));
-  else if (mode === 'system' && systemMode) card.append(systemArea(ctx, question));
-  else if (mode === 'step' && stepMode) card.append(targetArea(ctx, question));
-  else card.append(answerArea(ctx, question));
+  } else if (question.type === 'multi') {
+    card.append(multiStepList(ctx, question));
+  } else if (isCalculation(question)) {
+    card.append(calculationArea(ctx, question));
+    return card;
+  } else {
+    card.append(answerArea(ctx, question));
+  }
 
   card.append(actionBar(ctx));
   return card;
-}
-
-function availableModes(question) {
-  return {
-    stepMode: (question.targets?.length ?? 0) > 0,
-    systemMode: (question.equations?.length ?? 0) > 0,
-  };
-}
-
-function currentMode(question) {
-  const { stepMode, systemMode } = availableModes(question);
-  if (!stepMode) return 'system';
-  if (!systemMode) return 'step';
-  return session.questionMode === 'system' ? 'system' : 'step';
-}
-
-function modeSwitch(ctx, question, mode) {
-  const { stepMode, systemMode } = availableModes(question);
-  const wrap = h('div', { class: 'mode-switch' });
-  if (stepMode) {
-    wrap.append(
-      h(
-        'button',
-        {
-          class: `mode-btn${mode === 'step' ? ' active' : ''}`,
-          onClick: () => {
-            session.questionMode = 'step';
-            ctx.render();
-          },
-        },
-        '单步',
-      ),
-    );
-  }
-  if (systemMode) {
-    wrap.append(
-      h(
-        'button',
-        {
-          class: `mode-btn${mode === 'system' ? ' active' : ''}`,
-          onClick: () => {
-            session.questionMode = 'system';
-            ctx.render();
-          },
-        },
-        '方程组',
-      ),
-    );
-  }
-  return wrap;
 }
 
 function answerArea(ctx, question) {
@@ -725,24 +667,6 @@ function choiceList(question, { disabled, review }) {
 
 function actionBar(ctx) {
   const bar = h('div', { class: 'actions' });
-  const question = currentQuestion(ctx.state);
-  const { stepMode, systemMode } = availableModes(question);
-  const mode = currentMode(question);
-
-  if (mode === 'step' && stepMode) {
-    bar.append(
-      h('button', { class: 'btn btn-primary', onClick: () => finishTarget(ctx, question) }, '下一题'),
-    );
-    return bar;
-  }
-  if (mode === 'system' && systemMode) {
-    if (session.systemGraded) {
-      bar.append(
-        h('button', { class: 'btn btn-primary', onClick: () => finishSystem(ctx, question) }, '下一题'),
-      );
-    }
-    return bar;
-  }
 
   if (!session.revealed) {
     bar.append(h('button', { class: 'btn btn-primary', onClick: () => submit(ctx) }, '提交（Enter）'));
@@ -755,7 +679,33 @@ function actionBar(ctx) {
   return bar;
 }
 
-// ---- 目标驱动（工具 + 位置）-------------------------------------------------
+
+// ---- 计算题：每一步自由选择「公式」或「方程组」---------------------------
+
+function isCalculation(question) {
+  return (
+    (question.targets?.length ?? 0) > 0 ||
+    ((question.equations?.length ?? 0) > 0 && (question.unknowns?.length ?? 0) > 0)
+  );
+}
+
+function systemAvailable(question) {
+  return (
+    (question.equations?.length ?? 0) > 0 &&
+    calculationQuantities(question).some((item) => Number.isFinite(item.standardValue))
+  );
+}
+
+// 前面步骤里学生填过的值（含错的），喂给后面的公式步做链式诊断
+function calcEnv(question) {
+  const env = givenEnv(question);
+  for (const step of session.calcSteps) {
+    for (const [symbol, value] of Object.entries(step.values ?? {})) {
+      if (Number.isFinite(value)) env[symbol] = value;
+    }
+  }
+  return env;
+}
 
 function toolName(id) {
   return TOOLS.find((tool) => tool.id === id)?.name ?? id;
@@ -765,72 +715,77 @@ function locationName(question, id) {
   return question.locations.find((loc) => loc.id === id)?.name ?? id;
 }
 
-function targetTotalPoints(question) {
-  return question.targets.reduce(
-    (sum, target) => sum + (Number(target.points?.formula) || 0) + (Number(target.points?.value) || 0),
-    0,
-  );
+function quantityLabel(question, item) {
+  const where = [
+    item.tool ? toolName(item.tool) : '',
+    item.location ? locationName(question, item.location) : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return where ? `${where}（${item.symbol}）` : `${item.label || item.symbol}（${item.symbol}）`;
 }
 
-function targetScore() {
-  // 同一个得分点重复提交，只取最高分，避免刷分
-  const best = new Map();
-  for (const attempt of session.targetAttempts) {
-    if (!attempt.target) continue;
-    const points = attempt.result?.points ?? 0;
-    const key = attempt.target.symbol;
-    best.set(key, Math.max(best.get(key) ?? 0, points));
-  }
-  return [...best.values()].reduce((sum, value) => sum + value, 0);
-}
-
-function availableSymbols(question) {
+// 可用符号：已知量 + 前面步骤已经算出来的量
+function calcSymbols(question) {
   const map = new Map();
   for (const item of question.given) {
     map.set(item.symbol, { symbol: item.symbol, label: item.label, kind: 'given' });
   }
-  const entries = session.targetGraded ? session.targetAttempts : session.targetPending;
-  for (const entry of entries) {
-    if (!entry.target) continue;
-    map.set(entry.target.symbol, {
-      symbol: entry.target.symbol,
-      label: `${toolName(entry.target.tool)} · ${locationName(question, entry.target.location)}`,
+  const quantities = new Map(calculationQuantities(question).map((item) => [item.symbol, item]));
+  const solved = new Set();
+  for (const step of session.calcSteps) {
+    if (step.mode === 'formula' && step.symbol) solved.add(step.symbol);
+    for (const symbol of step.declared ?? []) solved.add(symbol);
+  }
+  for (const symbol of solved) {
+    const item = quantities.get(symbol);
+    map.set(symbol, {
+      symbol,
+      label: item ? quantityLabel(question, item) : symbol,
       kind: 'derived',
     });
   }
   return [...map.values()];
 }
 
-// 统一交卷：按提交顺序判，后面的步骤用前面学生自己填的值
-function gradeTargetAll(ctx, question) {
-  if (!session.targetPending.length) {
-    toast('还没有填任何步骤', 'warn');
-    return;
+function stepDetail(step) {
+  if (step.mode === 'system') return step.result?.reason ?? '';
+  if (!step.result) return '本题没有这个「工具 + 位置」的答案。';
+  const { diagnosis, formulaReason, valueReason, numericEquivalent } = step.result;
+  if (diagnosis === 'formula') return formulaReason || DIAGNOSIS_TEXT.formula;
+  if (diagnosis === 'value-format') return valueReason || DIAGNOSIS_TEXT['value-format'];
+  if (diagnosis === 'arithmetic') return DIAGNOSIS_TEXT.arithmetic;
+  if (diagnosis === 'chain') return DIAGNOSIS_TEXT.chain;
+  return numericEquivalent ? '公式用了等价写法，按数值判对。' : DIAGNOSIS_TEXT.correct;
+}
+
+function calculationStepCard(question, step, index) {
+  const card = h('div', { class: 'calc-step' });
+  card.append(
+    h(
+      'div',
+      { class: 'calc-step-head' },
+      h('span', { class: 'calc-step-no' }, `第 ${index + 1} 步`),
+      h('span', { class: 'chip' }, step.mode === 'formula' ? '公式' : '方程组'),
+      h('span', { class: 'calc-step-points' }, `+${step.points} 分`),
+    ),
+  );
+
+  if (step.mode === 'formula') {
+    card.append(
+      h('div', { class: 'calc-step-title' }, `${step.label}（${step.symbol}）`),
+      h('div', { class: 'calc-step-formula' }, mathEquationNode(step.formula)),
+      h('div', { class: 'calc-step-value' }, `数值：${step.value || '（空）'}`),
+    );
+  } else {
+    card.append(
+      h('div', { class: 'calc-step-title' }, `未知量：${step.declared.join('、') || '（无）'}`),
+      h('div', { class: 'calc-step-value' }, `方程 ${step.rows.length} 条`),
+    );
   }
 
-  const env = givenEnv(question);
-  const attempts = [];
-
-  for (const pending of session.targetPending) {
-    if (!pending.target) {
-      attempts.push({ ...pending, unknown: true });
-      continue;
-    }
-    const result = judgeTargetStep({
-      question,
-      target: pending.target,
-      studentFormula: pending.formula,
-      studentValue: pending.value,
-      studentEnv: env,
-    });
-    attempts.push({ ...pending, result });
-    if (Number.isFinite(result.actualSI)) env[pending.target.symbol] = result.actualSI;
-  }
-
-  session.targetAttempts = attempts;
-  session.targetPending = [];
-  session.targetGraded = true;
-  ctx.render();
+  card.append(h('div', { class: 'calc-step-detail' }, stepDetail(step)));
+  return card;
 }
 
 function insertIntoFormula(input, symbol) {
@@ -851,85 +806,31 @@ function mathEquationNode(text) {
     wrap.textContent = '（空）';
     return wrap;
   }
-  // 用 splitEquation 而不是 indexOf('=')：全角 ＝ 也要能拆开排版
   const { lhs, rhs } = splitEquation(raw);
   if (!lhs) {
     wrap.append(mathNode(rhs));
     return wrap;
   }
-  wrap.append(
-    mathNode(lhs),
-    h('span', { class: 'eq-sign' }, '='),
-    mathNode(rhs),
-  );
+  wrap.append(mathNode(lhs), h('span', { class: 'eq-sign' }, '='), mathNode(rhs));
   return wrap;
 }
 
-function submitTargetStep(ctx, question) {
-  const tool = session.targetTool;
-  const location = session.targetLocation || question.locations[0]?.id || '';
-  const formula = session.targetFormula.trim();
-  const value = session.targetValue.trim();
+// ---- 公式步 ---------------------------------------------------------------
 
-  if (!formula && !value) {
-    toast('先写公式、再填数值', 'warn');
-    return;
-  }
-
-  const target = question.targets.find((item) => item.id === `${tool}:${location}`);
-  const parsed = target ? studentValueSI(value, target.unit) : null;
-
-  // 只入队，不判分；等交卷时统一判
-  session.targetPending.push({
-    tool,
-    location,
-    formula,
-    value,
-    target,
-    symbol: target?.symbol ?? deriveSymbol(tool, location),
-    si: parsed?.ok ? parsed.si : Number.NaN,
-  });
-
-  session.targetFormula = '';
-  session.targetValue = '';
-  ctx.render();
-}
-
-function finishTarget(ctx, question) {
-  if (session.targetGraded && !session.targetRecorded && session.targetAttempts.length) {
-    const score = targetScore();
-    const total = targetTotalPoints(question);
-    const verdict = total > 0 && score >= total ? 'correct' : score > 0 ? 'partial' : 'wrong';
-    addRecord(ctx.state, {
-      questionId: question.id,
-      verdict,
-      userText: `${session.targetAttempts.length} 步 / ${score} 分`,
-      at: Date.now(),
-    });
-    session.targetRecorded = true;
-    ctx.save();
-  }
-  next(ctx);
-}
-
-function targetArea(ctx, question) {
+function formulaComposer(ctx, question) {
   if (!session.targetLocation) session.targetLocation = question.locations[0]?.id ?? '';
   if (!session.targetTool) session.targetTool = TOOL_GROUPS[0]?.tools?.[0]?.id ?? 'axialForce';
 
-  // 符号以题目为准：同一个「工具 + 位置」可能对应 A_1，也可能是 A_11。
-  // deriveSymbol 只在题目没列这个工具时兜底。
   const activeTarget = question.targets.find(
     (item) => item.id === `${session.targetTool}:${session.targetLocation}`,
   );
   const activeSymbol = activeTarget?.symbol ?? deriveSymbol(session.targetTool, session.targetLocation);
-
   const wrap = h('div', { class: 'target-area' });
 
   const toolSelect = h(
     'select',
     {
       class: 'select',
-      disabled: session.targetGraded,
       onChange: (event) => {
         session.targetTool = event.target.value;
         ctx.render();
@@ -950,7 +851,6 @@ function targetArea(ctx, question) {
     'select',
     {
       class: 'select',
-      disabled: session.targetGraded,
       onChange: (event) => {
         session.targetLocation = event.target.value;
         ctx.render();
@@ -969,11 +869,7 @@ function targetArea(ctx, question) {
       toolSelect,
       h('span', { class: 'target-palette-label' }, '在'),
       locationSelect,
-      h(
-        'span',
-        { class: 'target-symbol-note' },
-        `符号 ${activeSymbol}`,
-      ),
+      h('span', { class: 'target-symbol-note' }, `符号 ${activeSymbol}`),
     ),
   );
 
@@ -1004,7 +900,6 @@ function targetArea(ctx, question) {
     autocomplete: 'off',
     spellcheck: 'false',
     placeholder: `完整等式，例如 ${activeSymbol} = q*l/2`,
-    disabled: session.targetGraded,
     onInput: (event) => {
       session.targetFormula = event.target.value;
       updatePreview();
@@ -1012,7 +907,7 @@ function targetArea(ctx, question) {
     onKeydown: (event) => {
       if (event.key === 'Enter') {
         event.preventDefault();
-        submitTargetStep(ctx, question);
+        submitFormulaStep(ctx, question);
       }
     },
   });
@@ -1024,20 +919,19 @@ function targetArea(ctx, question) {
     autocomplete: 'off',
     spellcheck: 'false',
     placeholder: '数值 + 单位，例如 300 kN',
-    disabled: session.targetGraded,
     onInput: (event) => {
       session.targetValue = event.target.value;
     },
     onKeydown: (event) => {
       if (event.key === 'Enter') {
         event.preventDefault();
-        submitTargetStep(ctx, question);
+        submitFormulaStep(ctx, question);
       }
     },
   });
 
   const symbolRow = h('div', { class: 'symbol-help' }, h('span', { class: 'symbol-help-label' }, '可用符号'));
-  for (const item of availableSymbols(question)) {
+  for (const item of calcSymbols(question)) {
     symbolRow.append(
       h(
         'button',
@@ -1065,176 +959,74 @@ function targetArea(ctx, question) {
     h(
       'p',
       { class: 'answer-tip' },
-      `公式要写成 ${activeSymbol} = …… 的完整形式（等号左边是你求的量）。`,
+      `公式要写成 ${activeSymbol} = …… 的完整形式。提交后这一步会留在上面，再选下一步的方式。`,
     ),
     h(
       'div',
       { class: 'actions' },
-      h(
-        'button',
-        {
-          class: 'btn btn-primary',
-          disabled: session.targetGraded,
-          onClick: () => submitTargetStep(ctx, question),
-        },
-        '提交这一步',
-      ),
+      h('button', { class: 'btn btn-primary', onClick: () => submitFormulaStep(ctx, question) }, '提交这一步'),
       h(
         'button',
         {
           class: 'btn btn-ghost',
-          disabled: session.targetGraded || !session.targetPending.length,
-          onClick: () => gradeTargetAll(ctx, question),
+          onClick: () => {
+            session.stepMode = '';
+            ctx.render();
+          },
         },
-        '交卷判分',
+        '换方式',
       ),
-      session.targetGraded
-        ? h(
-            'button',
-            {
-              class: 'btn btn-ghost',
-              onClick: () => {
-                session.targetAttempts = [];
-                session.targetPending = [];
-                session.targetGraded = false;
-                session.targetRecorded = false;
-                ctx.render();
-              },
-            },
-            '重做本题',
-          )
-        : null,
-      session.targetGraded
-        ? h(
-            'label',
-            { class: 'check' },
-            h('input', {
-              type: 'checkbox',
-              checked: session.targetShowDiagnosis,
-              onChange: (event) => {
-                session.targetShowDiagnosis = event.target.checked;
-                ctx.render();
-              },
-            }),
-            '显示诊断（练习模式）',
-          )
-        : null,
     ),
   );
 
   updatePreview();
-
-  if (session.targetGraded && session.targetAttempts.length) {
-    const list = h('div', { class: 'attempts' });
-    session.targetAttempts.forEach((attempt, index) => {
-      const earned = attempt.result?.points ?? 0;
-      const max = attempt.target
-        ? (Number(attempt.target.points?.formula) || 0) + (Number(attempt.target.points?.value) || 0)
-        : 0;
-      const tier = attempt.unknown
-        ? 'unknown'
-        : earned >= max && max > 0
-          ? 'ok'
-          : earned > 0
-            ? 'partial'
-            : 'bad';
-      const title = `${toolName(attempt.tool)} · ${locationName(question, attempt.location)}`;
-      let detail;
-      if (attempt.unknown) detail = '这一步没有得分';
-      else if (session.targetShowDiagnosis) {
-        const { diagnosis, formulaReason, valueReason, priorMismatch } = attempt.result;
-        if (diagnosis === 'formula' && formulaReason) detail = formulaReason;
-        else if (diagnosis === 'value-format' && valueReason) detail = valueReason;
-        else detail = DIAGNOSIS_TEXT[diagnosis] ?? '';
-        if (attempt.result.numericEquivalent) detail += '公式用了等价写法，按数值判对。';
-        if (priorMismatch) detail += '注意：这个数和你前面填的值对不上，前面某步可能算错了。';
-      } else detail = `+${earned} 分`;
-
-      list.append(
-        h(
-          'div',
-          {
-            class: `attempt-row attempt-${tier}`,
-          },
-          h('span', { class: 'attempt-no' }, String(index + 1)),
-          h(
-            'div',
-            { class: 'attempt-body' },
-            h('div', { class: 'attempt-title' }, title, attempt.target ? `（${attempt.target.symbol}）` : ''),
-            h(
-              'div',
-              { class: 'attempt-input' },
-              '公式：',
-              mathEquationNode(attempt.formula),
-              '　数值：',
-              attempt.value || '（空）',
-            ),
-            h('div', { class: 'attempt-detail' }, detail),
-          ),
-          h('span', { class: 'attempt-score' }, String(earned)),
-        ),
-      );
-    });
-    wrap.append(list);
-  } else if (session.targetPending.length) {
-    const list = h('div', { class: 'attempts' });
-    session.targetPending.forEach((pending, index) => {
-      list.append(
-        h(
-          'div',
-          { class: 'attempt-row attempt-pending' },
-          h('span', { class: 'attempt-no' }, String(index + 1)),
-          h(
-            'div',
-            { class: 'attempt-body' },
-            h(
-              'div',
-              { class: 'attempt-title' },
-              `${toolName(pending.tool)} · ${locationName(question, pending.location)}`,
-              `（${pending.symbol}）`,
-            ),
-            h(
-              'div',
-              { class: 'attempt-input' },
-              '公式：',
-              mathEquationNode(pending.formula),
-              '　数值：',
-              pending.value || '（空）',
-            ),
-            h('div', { class: 'attempt-detail' }, '待判分（交卷后统一评）'),
-          ),
-          h(
-            'button',
-            {
-              class: 'btn btn-ghost btn-danger',
-              onClick: () => {
-                session.targetPending.splice(index, 1);
-                ctx.render();
-              },
-            },
-            '删除',
-          ),
-        ),
-      );
-    });
-    wrap.append(list);
-  }
-
-  wrap.append(
-    h(
-      'div',
-      { class: 'target-footer' },
-      session.targetGraded
-        ? h('span', { class: 'target-score' }, `已得 ${targetScore()} 分`)
-        : h('span', { class: 'target-score' }, `已填 ${session.targetPending.length} 步，交卷后一起判`),
-      session.targetShowDiagnosis ? h('span', { class: 'muted' }, '诊断已开启') : null,
-    ),
-  );
-
   return wrap;
 }
 
-// ---- 方程组 ---------------------------------------------------------------
+function submitFormulaStep(ctx, question) {
+  const tool = session.targetTool;
+  const location = session.targetLocation || question.locations[0]?.id || '';
+  const formula = session.targetFormula.trim();
+  const value = session.targetValue.trim();
+  if (!formula && !value) {
+    toast('先写公式、再填数值', 'warn');
+    return;
+  }
+  const target = question.targets.find((item) => item.id === `${tool}:${location}`);
+  if (!target) {
+    toast('本题没有这个「工具 + 位置」的答案，换一个工具吧', 'warn');
+    return;
+  }
+
+  const result = judgeTargetStep({
+    question,
+    target,
+    studentFormula: formula,
+    studentValue: value,
+    studentEnv: calcEnv(question),
+  });
+
+  session.calcSteps.push({
+    mode: 'formula',
+    tool,
+    location,
+    symbol: target.symbol,
+    label: `${toolName(tool)} · ${locationName(question, location)}`,
+    formula,
+    value,
+    result,
+    points: result.points,
+    awards: { quantities: { [target.symbol]: result.points }, equations: 0 },
+    values: Number.isFinite(result.actualSI) ? { [target.symbol]: result.actualSI } : {},
+  });
+
+  session.targetFormula = '';
+  session.targetValue = '';
+  session.stepMode = '';
+  ctx.render();
+}
+
+// ---- 方程组步 -------------------------------------------------------------
 
 function equationTypeName(question, type) {
   return question.equationTypes.find((item) => item.id === type)?.name ?? type;
@@ -1251,8 +1043,11 @@ function systemRowLabel(question, type, location) {
 }
 
 function addSystemEquation(ctx, question) {
-  const type = session.systemDraftType || question.equationTypes[0]?.id || 'vertical';
-  const typeDef = question.equationTypes.find((item) => item.id === type);
+  const types = question.equationTypes.length
+    ? question.equationTypes
+    : [{ id: 'vertical', name: '竖向合力为零', location: 'none' }];
+  const type = session.systemDraftType || types[0].id;
+  const typeDef = types.find((item) => item.id === type);
   const location = typeDef?.location === 'point' ? session.systemDraftLocation || 'none' : 'none';
   const formula = session.systemDraftFormula.trim();
   if (!formula) {
@@ -1270,13 +1065,13 @@ function addSystemEquation(ctx, question) {
 
   const givenSymbols = new Set(question.given.map((item) => item.symbol));
   const foreign = symbols.filter(
-    (symbol) => !givenSymbols.has(symbol) && !session.systemDeclared.includes(symbol),
+    (symbol) => !givenSymbols.has(symbol) && !session.systemUnknownRows.includes(symbol),
   );
   if (foreign.length) {
-    toast(`${foreign.join('、')} 没有声明为未知量，先去上面勾选`, 'warn');
+    toast(`${foreign.join('、')} 没有声明为未知量，先去上面选上`, 'warn');
     return;
   }
-  if (!symbols.some((symbol) => session.systemDeclared.includes(symbol))) {
+  if (!symbols.some((symbol) => session.systemUnknownRows.includes(symbol))) {
     toast('方程里没有你声明的未知量', 'warn');
     return;
   }
@@ -1292,43 +1087,7 @@ function addSystemEquation(ctx, question) {
   ctx.render();
 }
 
-function submitSystem(ctx, question) {
-  if (!session.systemDeclared.length) {
-    toast('先在「先声明」里勾选要求哪些未知量', 'warn');
-    return;
-  }
-  session.systemResult = judgeSystem(
-    question,
-    session.systemRows,
-    session.systemValues,
-    session.systemDeclared,
-  );
-  session.systemGraded = true;
-  ctx.render();
-}
-
-function finishSystem(ctx, question) {
-  if (!session.systemRecorded && session.systemResult) {
-    addRecord(ctx.state, {
-      questionId: question.id,
-      verdict: session.systemResult.verdict,
-      userText: `${session.systemRows.length} 个方程 / ${session.systemDeclared.length} 个未知量 / ${session.systemResult.score} 分`,
-      at: Date.now(),
-    });
-    session.systemRecorded = true;
-    ctx.save();
-  }
-  next(ctx);
-}
-
-function systemArea(ctx, question) {
-  if (session.systemGraded) return systemResultBlock(ctx, question);
-
-  if (!session.systemDeclaredInit) {
-    session.systemDeclared = question.unknowns.map((item) => item.symbol);
-    session.systemDeclaredInit = true;
-  }
-
+function systemComposer(ctx, question) {
   const types = question.equationTypes.length
     ? question.equationTypes
     : [{ id: 'vertical', name: '竖向合力为零', location: 'none' }];
@@ -1340,41 +1099,58 @@ function systemArea(ctx, question) {
     session.systemDraftLocation = question.points[0]?.id ?? 'none';
   }
 
+  const candidates = calculationQuantities(question).filter((item) => Number.isFinite(item.standardValue));
+  const selected = session.systemUnknownRows;
   const wrap = h('div', { class: 'system-area' });
-  wrap.append(h('div', { class: 'mode-note' }, '方程组：先声明要求哪些量，再列方程、填数值，最后交卷。'));
 
-  const declareRow = h(
-    'div',
-    { class: 'symbol-help system-declare' },
-    h('span', { class: 'symbol-help-label' }, '先声明：要求出'),
-    ...question.unknowns.map((unknown) => {
-      const on = session.systemDeclared.includes(unknown.symbol);
-      return h(
-        'button',
+  wrap.append(
+    h('div', { class: 'mode-note' }, '方程组：选未知量 → 写方程 → 填值 → 交卷这一步。'),
+  );
+
+  const unknownBox = h('div', { class: 'system-unknowns' }, h('div', { class: 'field-label' }, '要求出哪些量'));
+  selected.forEach((symbol, index) => {
+    const item = candidates.find((entry) => entry.symbol === symbol);
+    unknownBox.append(
+      h(
+        'div',
+        { class: 'system-unknown-row' },
+        h('span', { class: 'system-symbol' }, mathNode(symbol)),
+        h('span', { class: 'muted' }, item ? quantityLabel(question, item) : symbol),
+        h(
+          'button',
+          {
+            class: 'btn btn-ghost btn-danger',
+            onClick: () => {
+              session.systemUnknownRows.splice(index, 1);
+              ctx.render();
+            },
+          },
+          '删除',
+        ),
+      ),
+    );
+  });
+
+  const remaining = candidates.filter((item) => !selected.includes(item.symbol));
+  if (remaining.length) {
+    unknownBox.append(
+      h(
+        'select',
         {
-          class: `symbol-chip${on ? ' on' : ''}`,
-          type: 'button',
-          title: on ? '点击取消声明' : '点击声明',
-          onClick: () => {
-            session.systemDeclared = on
-              ? session.systemDeclared.filter((symbol) => symbol !== unknown.symbol)
-              : [...session.systemDeclared, unknown.symbol];
+          class: 'select system-unknown-add',
+          onChange: (event) => {
+            const symbol = event.target.value;
+            if (!symbol) return;
+            session.systemUnknownRows.push(symbol);
             ctx.render();
           },
         },
-        mathNode(unknown.symbol),
-        h('em', {}, unknown.label),
-      );
-    }),
-  );
-  wrap.append(
-    declareRow,
-    h(
-      'p',
-      { class: 'answer-tip' },
-      '取消勾选表示这步不解它（会少拿分）；方程里出现的量必须在这份声明或已知量里。',
-    ),
-  );
+        h('option', { value: '' }, '选择要求的未知量（留空结束）'),
+        ...remaining.map((item) => h('option', { value: item.symbol }, quantityLabel(question, item))),
+      ),
+    );
+  }
+  wrap.append(unknownBox);
 
   const typeSelect = h(
     'select',
@@ -1427,11 +1203,11 @@ function systemArea(ctx, question) {
     const givenSet = new Set(question.given.map((item) => item.symbol));
     const parts = symbols.map((symbol) => {
       if (givenSet.has(symbol)) return `${symbol}（已知）`;
-      if (session.systemDeclared.includes(symbol)) return `${symbol}（未知）`;
+      if (selected.includes(symbol)) return `${symbol}（未知）`;
       return `${symbol}（没声明）`;
     });
     symbolHint.append(`识别到：${parts.join('、')}`);
-    if (symbols.some((symbol) => !givenSet.has(symbol) && !session.systemDeclared.includes(symbol))) {
+    if (symbols.some((symbol) => !givenSet.has(symbol) && !selected.includes(symbol))) {
       symbolHint.classList.add('is-bad');
     }
   };
@@ -1505,41 +1281,28 @@ function systemArea(ctx, question) {
     wrap.append(list);
   }
 
-  const declaredSet = new Set(session.systemDeclared);
   const values = h('div', { class: 'system-values' }, h('div', { class: 'field-label' }, '解出未知量'));
-  const shownUnknowns = question.unknowns.filter((unknown) => declaredSet.has(unknown.symbol));
-  for (const unknown of shownUnknowns) {
+  for (const symbol of selected) {
+    const item = candidates.find((entry) => entry.symbol === symbol);
     values.append(
       h(
         'label',
         { class: 'system-value-row' },
-        h('span', { class: 'system-symbol' }, mathNode(unknown.symbol)),
-        h('span', { class: 'muted' }, unknown.label),
+        h('span', { class: 'system-symbol' }, mathNode(symbol)),
+        h('span', { class: 'muted' }, item?.label || ''),
         h('input', {
           class: 'answer-input',
           type: 'text',
-          value: session.systemValues[unknown.symbol] ?? '',
-          placeholder: `数值 + 单位，如 2.5 ${unknown.unit}`,
+          value: session.systemValues[symbol] ?? '',
+          placeholder: `数值 + 单位，如 2.5 ${item?.systemUnit || ''}`,
           onInput: (event) => {
-            session.systemValues[unknown.symbol] = event.target.value;
+            session.systemValues[symbol] = event.target.value;
           },
         }),
       ),
     );
   }
-  if (!shownUnknowns.length) {
-    values.append(h('p', { class: 'answer-tip' }, '还没有声明未知量——先在上面勾选要求哪些量。'));
-  }
-  const hiddenUnknowns = question.unknowns.filter((unknown) => !declaredSet.has(unknown.symbol));
-  if (hiddenUnknowns.length) {
-    values.append(
-      h(
-        'p',
-        { class: 'answer-tip' },
-        `未声明（不计分）：${hiddenUnknowns.map((unknown) => unknown.symbol).join('、')}`,
-      ),
-    );
-  }
+  if (!selected.length) values.append(h('p', { class: 'answer-tip' }, '先在上面选未知量。'));
   wrap.append(values);
 
   wrap.append(
@@ -1550,23 +1313,21 @@ function systemArea(ctx, question) {
         'button',
         {
           class: 'btn btn-primary',
-          disabled: !session.systemRows.length || !session.systemDeclared.length,
-          onClick: () => submitSystem(ctx, question),
+          disabled: !selected.length || !session.systemRows.length,
+          onClick: () => submitSystemStep(ctx, question),
         },
-        '交卷',
+        '交卷这一步',
       ),
       h(
         'button',
         {
           class: 'btn btn-ghost',
           onClick: () => {
-            session.systemRows = [];
-            session.systemValues = {};
-            session.systemDraftFormula = '';
+            session.stepMode = '';
             ctx.render();
           },
         },
-        '清空',
+        '换方式',
       ),
     ),
   );
@@ -1574,115 +1335,146 @@ function systemArea(ctx, question) {
   return wrap;
 }
 
-function systemResultBlock(ctx, question) {
-  const result = session.systemResult;
-  const wrap = h('div', { class: `system-result result-${result.verdict}` });
-
-  wrap.append(
-    h(
-      'div',
-      { class: 'result-head' },
-      badge(result.verdict),
-      h('p', { class: 'result-reason' }, `得 ${result.score} / ${result.total} 分。${result.reason}`),
-    ),
-  );
-
-  const equations = h(
-    'table',
-    { class: 'steps-table' },
-    h('thead', {}, h('tr', {}, h('th', {}, '方程'), h('th', {}, '结果'), h('th', {}, '说明'))),
-  );
-  const equationBody = h('tbody');
-  for (const item of result.equations) {
-    const statusText = item.ok
-      ? '✓'
-      : item.status === 'redundant'
-        ? '多余'
-        : item.status === 'inconsistent'
-          ? '代入不成立'
-          : item.status === 'empty'
-            ? '空'
-            : '✗';
-    equationBody.append(
-      h(
-        'tr',
-        {},
-        h('td', {}, item.label, h('div', { class: 'mono muted' }, item.formula)),
-        h('td', {}, h('span', { class: item.ok ? 'ok' : 'bad' }, statusText)),
-        h('td', { class: 'muted' }, item.reason),
-      ),
-    );
+function submitSystemStep(ctx, question) {
+  const declared = session.systemUnknownRows.slice();
+  if (!declared.length) {
+    toast('先选要求哪些未知量', 'warn');
+    return;
   }
-  equations.append(equationBody);
-  wrap.append(h('h3', { class: 'panel-title' }, '方程'), equations);
-
-  const values = h(
-    'table',
-    { class: 'steps-table' },
-    h(
-      'thead',
-      {},
-      h('tr', {}, h('th', {}, '未知量'), h('th', {}, '你的值'), h('th', {}, '参考答案'), h('th', {}, '结果')),
-    ),
-  );
-  const valueBody = h('tbody');
-  for (const item of result.values) {
-    const unknown = question.unknowns.find((entry) => entry.symbol === item.symbol);
-    const status = !item.declared ? '未声明' : item.ok ? '✓' : '✗';
-    valueBody.append(
-      h(
-        'tr',
-        {},
-        h('td', {}, item.label || item.symbol),
-        h('td', { class: 'mono' }, item.value || '（空）'),
-        h('td', { class: 'mono' }, `${unknown?.value ?? ''} ${unknown?.unit ?? ''}`.trim()),
-        h(
-          'td',
-          {},
-          h(
-            'span',
-            { class: !item.declared ? 'muted' : item.ok ? 'ok' : 'bad' },
-            status,
-          ),
-        ),
-      ),
-    );
+  if (!session.systemRows.length) {
+    toast('至少写一条方程', 'warn');
+    return;
   }
-  values.append(valueBody);
-  wrap.append(h('h3', { class: 'panel-title' }, '未知量'), values);
 
-  if (question.solution?.length) {
+  const quantities = calculationQuantities(question);
+  const pool = quantities.map((item) => ({
+    symbol: item.symbol,
+    label: item.label,
+    unit: item.systemUnit || item.formulaUnit,
+    points: item.systemPoints || item.total,
+    valueSI: item.standardValue,
+  }));
+
+  const result = judgeSystem(question, session.systemRows, session.systemValues, declared, pool);
+  const awards = {};
+  for (const value of result.values) {
+    if (value.declared && value.ok) awards[value.symbol] = value.points;
+  }
+  const values = {};
+  for (const symbol of declared) {
+    const item = quantities.find((entry) => entry.symbol === symbol);
+    const parsed = studentValueSI(session.systemValues[symbol] ?? '', item?.systemUnit || item?.formulaUnit);
+    if (parsed.ok) values[symbol] = parsed.si;
+  }
+
+  session.calcSteps.push({
+    mode: 'system',
+    declared,
+    rows: session.systemRows.slice(),
+    result,
+    points: result.score,
+    awards: { quantities: awards, equations: result.equationScore },
+    values,
+  });
+
+  session.systemRows = [];
+  session.systemValues = {};
+  session.systemUnknownRows = [];
+  session.systemDraftFormula = '';
+  session.stepMode = '';
+  ctx.render();
+}
+
+// ---- 计算题页 -------------------------------------------------------------
+
+function calculationArea(ctx, question) {
+  const wrap = h('div', { class: 'calculation-area' });
+
+  if (session.calcSteps.length) {
+    wrap.append(h('h3', { class: 'panel-title' }, '已提交的步骤'));
+    const list = h('div', { class: 'calc-steps' });
+    session.calcSteps.forEach((step, index) => {
+      list.append(calculationStepCard(question, step, index));
+    });
+    wrap.append(list);
+  }
+
+  if (!session.stepMode) {
+    const formulaAvailable = (question.targets?.length ?? 0) > 0;
     wrap.append(
       h(
-        'details',
-        { class: 'solution' },
-        h('summary', {}, '展开标准解法'),
-        ...question.solution.map((line) => h('p', {}, line)),
+        'div',
+        { class: 'step-mode-choice' },
+        h('span', { class: 'field-label' }, '这一步用：'),
+        formulaAvailable
+          ? h(
+              'button',
+              {
+                class: 'mode-btn',
+                onClick: () => {
+                  session.stepMode = 'formula';
+                  ctx.render();
+                },
+              },
+              '公式',
+            )
+          : h('span', { class: 'muted' }, '本题没有公式数据'),
+        systemAvailable(question)
+          ? h(
+              'button',
+              {
+                class: 'mode-btn',
+                onClick: () => {
+                  session.stepMode = 'system';
+                  ctx.render();
+                },
+              },
+              '方程组',
+            )
+          : h('span', { class: 'muted' }, '本题没有方程组数据'),
       ),
     );
+  } else if (session.stepMode === 'formula') {
+    wrap.append(formulaComposer(ctx, question));
+  } else {
+    wrap.append(systemComposer(ctx, question));
   }
 
+  const summary = summarizeCalculation(question, session.calcSteps);
   wrap.append(
     h(
       'div',
-      { class: 'actions' },
+      { class: 'calc-footer' },
+      h('span', { class: 'calc-score' }, `已得 ${summary.earned} / ${summary.total} 分`),
       h(
         'button',
-        {
-          class: 'btn btn-ghost',
-          onClick: () => {
-            session.systemGraded = false;
-            session.systemResult = null;
-            session.systemRecorded = false;
-            ctx.render();
-          },
-        },
-        '重做本题',
+        { class: 'btn btn-primary', onClick: () => finishCalculation(ctx, question) },
+        '完成本题',
       ),
+      h('button', { class: 'btn btn-ghost', onClick: () => retryCurrent(ctx) }, '重做本题'),
     ),
   );
 
   return wrap;
+}
+
+function finishCalculation(ctx, question) {
+  if (!session.calcSteps.length) {
+    toast('还没有提交任何步骤', 'warn');
+    return;
+  }
+  const summary = summarizeCalculation(question, session.calcSteps);
+  if (!session.calcRecorded) {
+    addRecord(ctx.state, {
+      questionId: question.id,
+      verdict: summary.verdict,
+      userText: `${session.calcSteps.length} 步 / ${summary.earned}/${summary.total} 分`,
+      at: Date.now(),
+    });
+    session.calcRecorded = true;
+    ctx.save();
+  }
+  next(ctx);
 }
 
 // ---- 结果面板 -------------------------------------------------------------

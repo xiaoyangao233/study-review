@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>RUNNING</title>
+<script src="../vendor/katex/katex.min.js"></script>
+</head>
+<body>
+<div id="view"></div>
+<script type="module">
+import { renderPractice } from '../src/ui/practice.js';
+import { sanitizeQuestion, saveState } from '../src/store.js';
+
+const log = [];
+const fail = (message) => {
+  document.title = 'FAIL ' + message;
+};
+window.addEventListener('error', (event) => fail(event.message));
+window.addEventListener('unhandledrejection', (event) => fail(String(event.reason)));
+
+try {
+  const data = await (await fetch('../import/简支梁-方程组.json')).json();
+  const state = { version: 1, questions: data.questions.map(sanitizeQuestion), records: [] };
+  const root = document.getElementById('view');
+  const ctx = {
+    state,
+    root,
+    save: () => saveState(state),
+    render: () => renderPractice(root, ctx),
+    go: () => {},
+    startWrongOnly: () => {},
+  };
+
+  const qa = (selector) => [...root.querySelectorAll(selector)];
+  const q = (selector) => root.querySelector(selector);
+  const clickText = (text) => {
+    const button = qa('button').find((item) => item.textContent.trim() === text);
+    if (!button) throw new Error(`找不到按钮「${text}」`);
+    button.click();
+  };
+  const setSelect = (element, value) => {
+    element.value = value;
+    element.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  const setInput = (element, value) => {
+    element.value = value;
+    element.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+
+  const formulaStep = (tool, location, formula, value) => {
+    clickText('公式');
+    let selects = qa('.target-palette select');
+    if (selects.length < 2) throw new Error('公式步没有工具/位置选择');
+    setSelect(selects[0], tool);
+    selects = qa('.target-palette select');
+    setSelect(selects[1], location);
+    const formulaInput = q('.target-formula');
+    if (!formulaInput) throw new Error('公式输入框没出来');
+    if (!formulaInput.placeholder.includes(location === 'A' ? 'F_A' : 'F_B')) {
+      throw new Error('符号提示不对：' + formulaInput.placeholder);
+    }
+    setInput(formulaInput, formula);
+    setInput(q('.target-value'), value);
+    clickText('提交这一步');
+  };
+
+  renderPractice(root, ctx);
+  if (!root.innerText.includes('这一步用')) throw new Error('初始没有方式选择');
+  if (!root.innerText.includes('已得 0 / 20 分')) throw new Error('初始分数不是 0/20：' + root.innerText);
+  log.push('init-ok');
+
+  // ---- 方程组步：声明 F_A、F_B，列对 A 点取矩 + 竖向，填值 ----
+  clickText('方程组');
+  if (!q('.system-unknown-add')) throw new Error('没有未知量选择行');
+  setSelect(q('.system-unknown-add'), 'F_A');
+  setSelect(q('.system-unknown-add'), 'F_B');
+  if (qa('.system-unknown-row').length !== 2) throw new Error('未知量行数不对');
+
+  let selects = qa('.target-palette select');
+  setSelect(selects[0], 'moment');
+  selects = qa('.target-palette select');
+  if (selects.length < 2) throw new Error('取矩点没出来');
+  setSelect(selects[1], 'A');
+  setInput(q('.system-formula'), 'F_B*l - F*a = 0');
+  clickText('添加方程');
+
+  selects = qa('.target-palette select');
+  setSelect(selects[0], 'vertical');
+  setInput(q('.system-formula'), 'F_A + F_B - F = 0');
+  clickText('添加方程');
+  if (qa('.system-row').length !== 2) throw new Error('方程行数不对');
+
+  const valueInputs = qa('.system-value-row input');
+  if (valueInputs.length !== 2) throw new Error('未知量数值框不对');
+  setInput(valueInputs[0], '7.5 kN');
+  setInput(valueInputs[1], '2.5 kN');
+  clickText('交卷这一步');
+
+  if (qa('.calc-step').length !== 1) throw new Error('方程组步没进步骤列表');
+  if (!root.innerText.includes('已得 40 / 40 分')) throw new Error('方程组步没拿满分：' + root.innerText);
+  log.push('system-40');
+
+  // ---- 重做，走公式步 ----
+  clickText('重做本题');
+  if (!root.innerText.includes('这一步用')) throw new Error('重做后没有回到方式选择');
+
+  formulaStep('reaction', 'A', 'F_A = F*(l-a)/l', '7.5 kN');
+  formulaStep('reaction', 'B', 'F_B = F*a/l', '2.5 kN');
+  if (qa('.calc-step').length !== 2) throw new Error('公式步数量不对');
+  if (!root.innerText.includes('已得 20 / 20 分')) throw new Error('公式路径没拿满分：' + root.innerText);
+  log.push('formula-20');
+
+  clickText('完成本题');
+  document.title = 'PASS ' + log.join(' ');
+} catch (error) {
+  fail(error.message);
+}
+</script>
+</body>
+</html>

@@ -1326,6 +1326,107 @@ body {
   font-family: "Cascadia Code", Consolas, monospace;
 }
 
+/* ---- 计算题：分步作答（公式 / 方程组） ---- */
+
+.calc-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.calc-step {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fbfcff;
+}
+
+.calc-step-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.calc-step-no {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink-soft);
+}
+
+.calc-step-points {
+  margin-left: auto;
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-strong);
+}
+
+.calc-step-title {
+  margin: 4px 0;
+  font-size: 14px;
+}
+
+.calc-step-formula {
+  margin: 4px 0;
+  font-size: 16px;
+}
+
+.calc-step-value {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.calc-step-detail {
+  margin-top: 5px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.step-mode-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0 16px;
+}
+
+.calc-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--line);
+}
+
+.calc-score {
+  margin-right: auto;
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink-soft);
+}
+
+.system-unknowns {
+  margin: 10px 0 14px;
+}
+
+.system-unknown-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px dashed var(--line);
+}
+
+.system-unknown-add {
+  margin-top: 8px;
+}
+
+
 .system-result {
   margin-top: 6px;
   padding-top: 6px;
